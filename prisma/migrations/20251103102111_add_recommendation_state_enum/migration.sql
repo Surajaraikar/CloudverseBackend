@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "RecommendationState" ADD VALUE 'IMPLEMENTED_BY_AUTOMATION';

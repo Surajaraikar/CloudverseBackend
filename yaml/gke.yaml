@@ -1,0 +1,921 @@
+############################
+##       PROMETHEUS       ##
+############################
+---
+# Source: Create NameSpace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+
+---
+# Kube cluster role rbac prometheus server
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: prometheus
+rules:
+  - apiGroups: ['']
+    resources:
+      - configmaps
+      - secrets
+      - nodes
+      - pods
+      - services
+      - resourcequotas
+      - replicationcontrollers
+      - limitranges
+      - persistentvolumeclaims
+      - persistentvolumes
+      - namespaces
+      - endpoints
+    verbs: ['get', 'list', 'watch']
+  - apiGroups:
+      - extensions
+    resources:
+      - ingresses
+    verbs: ['get', 'list', 'watch']
+  - nonResourceURLs: ['/metrics']
+    verbs: ['get']
+
+---
+# Kube cluster role binding rbac prometheus server
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: prometheus
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: prometheus
+subjects:
+  - kind: ServiceAccount
+    name: default
+    namespace: cloudverse-agent
+
+---
+# Kube config map prometheus server
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-server-conf
+  labels:
+    name: prometheus-server-conf
+  namespace: cloudverse-agent
+data:
+  prometheus.rules: |-
+    groups:
+    - name: devopscube demo alert
+      rules:
+      - alert: High Pod Memory
+        expr: sum(container_memory_usage_bytes) > 1
+        for: 1m
+        labels:
+          severity: slack
+        annotations:
+          summary: High Memory Usage
+  prometheus.yml: |-
+    global:
+      scrape_interval: 5s
+      evaluation_interval: 5s
+    rule_files:
+      - /etc/prometheus/prometheus.rules
+    alerting:
+      alertmanagers:
+      - scheme: http
+        static_configs:
+        - targets:
+          - "alertmanager.cloudverse-agent.svc:9093"
+    scrape_configs:
+      - job_name: 'node-exporter'
+        kubernetes_sd_configs:
+          - role: endpoints
+        relabel_configs:
+        - source_labels: [__meta_kubernetes_endpoints_name]
+          regex: 'node-exporter'
+          action: keep
+      - job_name: 'kubernetes-apiservers'
+        kubernetes_sd_configs:
+        - role: endpoints
+        scheme: https
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        relabel_configs:
+        - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_service_name, __meta_kubernetes_endpoint_port_name]
+          action: keep
+          regex: default;kubernetes;https
+      - job_name: 'kubernetes-nodes'
+        scheme: https
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+        - role: node
+        relabel_configs:
+        - action: labelmap
+          regex: __meta_kubernetes_node_label_(.+)
+        - target_label: __address__
+          replacement: kubernetes.default.svc:443
+        - source_labels: [__meta_kubernetes_node_name]
+          regex: (.+)
+          target_label: __metrics_path__
+          replacement: /api/v1/nodes/${1}/proxy/metrics
+      - job_name: 'kubernetes-pods'
+        kubernetes_sd_configs:
+        - role: pod
+        relabel_configs:
+        - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+          action: keep
+          regex: true
+        - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+          action: replace
+          target_label: __metrics_path__
+          regex: (.+)
+        - source_labels: [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+          action: replace
+          regex: ([^:]+)(?::\d+)?;(\d+)
+          replacement: $1:$2
+          target_label: __address__
+        - action: labelmap
+          regex: __meta_kubernetes_pod_label_(.+)
+        - source_labels: [__meta_kubernetes_namespace]
+          action: replace
+          target_label: kubernetes_namespace
+        - source_labels: [__meta_kubernetes_pod_name]
+          action: replace
+          target_label: kubernetes_pod_name
+      - job_name: 'kube-state-metrics'
+        static_configs:
+          - targets: ['kube-state-metrics.cloudverse-agent.svc.cluster.local:8080']
+      - job_name: 'kubernetes-cadvisor'
+        scheme: https
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+        - role: node
+        relabel_configs:
+        - action: labelmap
+          regex: __meta_kubernetes_node_label_(.+)
+        - target_label: __address__
+          replacement: kubernetes.default.svc:443
+        - source_labels: [__meta_kubernetes_node_name]
+          regex: (.+)
+          target_label: __metrics_path__
+          replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
+      - job_name: 'kubernetes-service-endpoints'
+        kubernetes_sd_configs:
+        - role: endpoints
+        relabel_configs:
+        - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scrape]
+          action: keep
+          regex: true
+        - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scheme]
+          action: replace
+          target_label: __scheme__
+          regex: (https?)
+        - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_path]
+          action: replace
+          target_label: __metrics_path__
+          regex: (.+)
+        - source_labels: [__address__, __meta_kubernetes_service_annotation_prometheus_io_port]
+          action: replace
+          target_label: __address__
+          regex: ([^:]+)(?::\d+)?;(\d+)
+          replacement: $1:$2
+        - action: labelmap
+          regex: __meta_kubernetes_service_label_(.+)
+        - source_labels: [__meta_kubernetes_namespace]
+          action: replace
+          target_label: kubernetes_namespace
+        - source_labels: [__meta_kubernetes_service_name]
+          action: replace
+          target_label: kubernetes_name
+      - job_name: cloudverse-job
+        honor_labels: true
+        scrape_interval: 1m
+        scrape_timeout: 10s
+        metrics_path: /metrics
+        scheme: http
+        dns_sd_configs:
+        - names:
+          - cloudverse-job.cloudverse-agent
+          type: 'A'
+          port: 9003
+
+---
+# Kube deployment prometheus server
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-deployment
+  namespace: cloudverse-agent
+  labels:
+    app: prometheus-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: prometheus-server
+  template:
+    metadata:
+      labels:
+        app: prometheus-server
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus
+          args:
+            - '--config.file=/etc/prometheus/prometheus.yml'
+            - '--storage.tsdb.path=/prometheus/'
+          ports:
+            - containerPort: 9090
+          volumeMounts:
+            - name: prometheus-config-volume
+              mountPath: /etc/prometheus/
+            - name: prometheus-storage-volume
+              mountPath: /prometheus/
+      volumes:
+        - name: prometheus-config-volume
+          configMap:
+            defaultMode: 420
+            name: prometheus-server-conf
+
+        - name: prometheus-storage-volume
+          emptyDir: {}
+
+---
+# Kube cluster ip service prometheus server
+kind: Service
+apiVersion: v1
+metadata:
+  name: prometheus-service
+  namespace: cloudverse-agent
+  annotations:
+    prometheus.io/scrape: 'true'
+    prometheus.io/port: '9090'
+spec:
+  selector:
+    app: prometheus-server
+  type: ClusterIP
+  ports:
+    - name: k8s-endpoint
+      protocol: TCP
+      port: 9090
+      targetPort: 9090
+
+---
+# Kube DaemonSet node exporter
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  labels:
+    app.kubernetes.io/component: exporter
+    app.kubernetes.io/name: node-exporter
+  name: node-exporter
+  namespace: cloudverse-agent
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: exporter
+      app.kubernetes.io/name: node-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: exporter
+        app.kubernetes.io/name: node-exporter
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 3000
+        fsGroup: 2000
+      containers:
+        - args:
+            - --path.procfs=/host/proc
+            - --path.sysfs=/host/sys
+            - --path.rootfs=/host/root
+            - --web.listen-address=[$(HOST_IP)]:9100
+          env:
+            - name: HOST_IP
+              value: 0.0.0.0
+          name: node-exporter
+          image: prom/node-exporter:v1.5.0
+          ports:
+            - containerPort: 9100
+              protocol: TCP
+          resources:
+            limits:
+              cpu: 250m
+              memory: 180Mi
+            requests:
+              cpu: 102m
+              memory: 180Mi
+          volumeMounts:
+            - mountPath: /host/proc
+              name: proc
+              readOnly: true
+            - mountPath: /host/sys
+              name: sys
+              readOnly: true
+            - mountPath: /host/root
+              # mountPropagation: HostToContainer
+              name: root
+              readOnly: false
+      volumes:
+        - hostPath:
+            path: /proc
+            type: ''
+          name: proc
+        - hostPath:
+            path: /sys
+            type: ''
+          name: sys
+        - hostPath:
+            path: /
+            type: ''
+          name: root
+
+---
+# Kube service node exporter
+kind: Service
+apiVersion: v1
+metadata:
+  name: node-exporter
+  namespace: cloudverse-agent
+  annotations:
+    prometheus.io/scrape: 'true'
+    prometheus.io/port: '9100'
+spec:
+  selector:
+    app.kubernetes.io/component: exporter
+    app.kubernetes.io/name: node-exporter
+  ports:
+    - name: node-exporter
+      protocol: TCP
+      port: 9100
+      targetPort: 9100
+
+---
+# Kube service account kube-state-metrics
+apiVersion: v1
+automountServiceAccountToken: false
+kind: ServiceAccount
+metadata:
+  labels:
+    app.kubernetes.io/component: exporter
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/version: 2.3.0
+  name: kube-state-metrics
+  namespace: cloudverse-agent
+
+---
+# Kube cluster role kube-state-metrics
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  labels:
+    app.kubernetes.io/component: exporter
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/version: 2.3.0
+  name: kube-state-metrics
+rules:
+  - apiGroups:
+      - ''
+    resources:
+      - configmaps
+      - secrets
+      - nodes
+      - pods
+      - services
+      - resourcequotas
+      - replicationcontrollers
+      - limitranges
+      - persistentvolumeclaims
+      - persistentvolumes
+      - namespaces
+      - endpoints
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - apps
+    resources:
+      - statefulsets
+      - daemonsets
+      - deployments
+      - replicasets
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - batch
+    resources:
+      - cronjobs
+      - jobs
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - autoscaling
+    resources:
+      - horizontalpodautoscalers
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - authentication.k8s.io
+    resources:
+      - tokenreviews
+    verbs:
+      - create
+  - apiGroups:
+      - authorization.k8s.io
+    resources:
+      - subjectaccessreviews
+    verbs:
+      - create
+  - apiGroups:
+      - policy
+    resources:
+      - poddisruptionbudgets
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - certificates.k8s.io
+    resources:
+      - certificatesigningrequests
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - storage.k8s.io
+    resources:
+      - storageclasses
+      - volumeattachments
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - admissionregistration.k8s.io
+    resources:
+      - mutatingwebhookconfigurations
+      - validatingwebhookconfigurations
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - networking.k8s.io
+    resources:
+      - networkpolicies
+      - ingresses
+    verbs:
+      - list
+      - watch
+  - apiGroups:
+      - coordination.k8s.io
+    resources:
+      - leases
+    verbs:
+      - list
+      - watch
+
+---
+# Kube cluster role binding kube-state-metrics
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/component: exporter
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/version: 2.3.0
+  name: kube-state-metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kube-state-metrics
+subjects:
+  - kind: ServiceAccount
+    name: kube-state-metrics
+    namespace: cloudverse-agent
+
+---
+# Kube deployment kube-state-metrics
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/component: exporter
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/version: 2.3.0
+  name: kube-state-metrics
+  namespace: cloudverse-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: exporter
+        app.kubernetes.io/name: kube-state-metrics
+        app.kubernetes.io/version: 2.3.0
+    spec:
+      automountServiceAccountToken: true
+      containers:
+        - image: k8s.gcr.io/kube-state-metrics/kube-state-metrics:v2.3.0
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            timeoutSeconds: 5
+          name: kube-state-metrics
+          ports:
+            - containerPort: 8080
+              name: http-metrics
+            - containerPort: 8081
+              name: telemetry
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8081
+            initialDelaySeconds: 5
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsUser: 65534
+      nodeSelector:
+        kubernetes.io/os: linux
+      serviceAccountName: kube-state-metrics
+
+---
+# Kube service kube-state-metrics
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/component: exporter
+    app.kubernetes.io/name: kube-state-metrics
+    app.kubernetes.io/version: 2.3.0
+  name: kube-state-metrics
+  namespace: cloudverse-agent
+spec:
+  clusterIP: None
+  ports:
+    - name: http-metrics
+      port: 8080
+      targetPort: http-metrics
+    - name: telemetry
+      port: 8081
+      targetPort: telemetry
+  selector:
+    app.kubernetes.io/name: kube-state-metrics
+
+#############################
+##        K8S_AGENT        ##
+#############################
+---
+# Source: Create ResourceQuota
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: cloudverse-agent-critical-pods
+  namespace: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+spec:
+  scopeSelector:
+    matchExpressions:
+      - operator: In
+        scopeName: PriorityClass
+        values:
+          # Required to ensure cloudverse-agent is always running to provide autoscaling capabilities.
+          - system-cluster-critical
+
+---
+# Source: Create ServiceAccount
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudverse-agent
+  namespace: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+
+---
+# Source: Create Secret
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cloudverse-agent
+  namespace: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+data:
+  API_KEY: __API_KEY__
+
+---
+# Source: Create ClusterRole
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+rules:
+  # ---
+  # Required for cost savings estimation features.
+  # ---
+  - apiGroups:
+      - ''
+    resources:
+      - pods
+      - nodes
+      - replicationcontrollers
+      - persistentvolumeclaims
+      - persistentvolumes
+      - services
+      - namespaces
+      - events
+      - configmaps
+      - deployments
+      - resourcequotas
+      - limitranges
+      - persistentvolumeclaims
+      - endpoints
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - ''
+      - extensions
+    resources:
+      - namespaces
+      - daemonsets
+      - deployments
+      - replicasets
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - 'apps'
+    resources:
+      - deployments
+      - replicasets
+      - daemonsets
+      - statefulsets
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - 'storage.k8s.io'
+    resources:
+      - storageclasses
+      - csinodes
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - 'batch'
+    resources:
+      - cronjobs
+      - jobs
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - 'autoscaling'
+    resources:
+      - horizontalpodautoscalers
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - 'coordination.k8s.io'
+    resources:
+      - leases
+    verbs:
+      - create
+      - get
+      - list
+      - watch
+      - update
+  - apiGroups:
+      - 'metrics.k8s.io'
+    resources:
+      - pods
+    verbs:
+      - get
+      - list
+  - apiGroups:
+      - policy
+    resources:
+      - poddisruptionbudgets
+    verbs:
+      - get
+      - list
+      - watch
+  - nonResourceURLs:
+      - '/version'
+    verbs:
+      - 'get'
+
+---
+# Source: Create ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cloudverse-agent
+subjects:
+  - kind: ServiceAccount
+    name: cloudverse-agent
+    namespace: cloudverse-agent
+
+---
+# Source: Create Role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloudverse-agent
+  namespace: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+rules:
+  # ---
+  # Required for proportional vertical cluster autoscaler to adjust cloudverse-agent requests/limits.
+  # ---
+  - apiGroups:
+      - 'apps'
+    resources:
+      - deployments
+    resourceNames:
+      - cloudverse-agent
+    verbs:
+      - patch
+
+---
+# Source: Create RoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+  namespace: cloudverse-agent
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cloudverse-agent
+subjects:
+  - kind: ServiceAccount
+    name: cloudverse-agent
+    namespace: cloudverse-agent
+
+---
+# Source: Create Deployment/cloudverse-agent
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudverse-agent
+  namespace: cloudverse-agent
+  labels:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+    app.kubernetes.io/version: latest
+    app.kubernetes.io/managed-by: cloudverse
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloudverse-agent
+      app.kubernetes.io/instance: cloudverse-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloudverse-agent
+        app.kubernetes.io/instance: cloudverse-agent
+    spec:
+      priorityClassName: system-cluster-critical
+      serviceAccountName: cloudverse-agent
+      automountServiceAccountToken: true
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - preference:
+                matchExpressions:
+                  - key: provisioner.cloudverse.ai/managed-by
+                    operator: In
+                    values:
+                      - cloudverse.ai
+              weight: 100
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/name
+                      operator: In
+                      values:
+                        - cloudverse-agent
+                topologyKey: kubernetes.io/hostname
+              weight: 100
+      securityContext:
+        fsGroup: 1002
+        runAsGroup: 1002
+        runAsNonRoot: true
+        runAsUser: 1002
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: public.ecr.aws/cloudverse/cloudverse-k8s-agent:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: API_URL
+              value: __AGENT_HOST__
+            - name: PROVIDER
+              value: 'gke'
+            - name: PROMETHEUS_SERVER_ENDPOINT
+              value: 'http://prometheus-service.cloudverse-agent.svc:9090' # The endpoint should have the form http://<service-name>.<namespace-name>.svc
+            - name: CLOUD_PROVIDER_API_KEY
+              value: 'AIzaSyD29bGxmHAVEOBYtgd8sYM2gM2ekfxQX4U' # The GCP Pricing API requires a key. This is supplied just for evaluation.
+            - name: CLUSTER_ID
+              value: 'cluster-one' # Default cluster ID to use if cluster_id is not set in Prometheus metrics.
+            # - name: CONTROLLER_INTERVAL
+            #   value: "1m"
+            # - name: CONTROLLER_FETCH_COST_INTERVAL
+            #   value: "5m"
+            - name: CONTROLLER_FETCH_COST_STEP
+              value: '5m'
+          envFrom:
+            - secretRef:
+                name: cloudverse-agent
+          resources:
+            requests:
+              cpu: 100m
+            limits:
+              cpu: 200m
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+
+---
+kind: Service
+apiVersion: v1
+metadata:
+  name: cloudverse-job
+  namespace: cloudverse-agent
+spec:
+  selector:
+    app.kubernetes.io/name: cloudverse-agent
+    app.kubernetes.io/instance: cloudverse-agent
+  type: ClusterIP
+  ports:
+    - name: cloudverse-job
+      port: 9003
+      targetPort: 9003

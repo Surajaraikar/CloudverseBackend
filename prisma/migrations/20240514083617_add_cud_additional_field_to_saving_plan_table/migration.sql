@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "savings_plan" ADD COLUMN     "cores" DOUBLE PRECISION,
+ADD COLUMN     "disks" DOUBLE PRECISION,
+ADD COLUMN     "gpus" DOUBLE PRECISION,
+ADD COLUMN     "isAutoRenew" BOOLEAN DEFAULT false,
+ADD COLUMN     "memory" DOUBLE PRECISION;

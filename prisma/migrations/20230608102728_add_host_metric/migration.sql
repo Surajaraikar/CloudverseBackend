@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "PerformanceMetricsTypeEnum" ADD VALUE 'AWS_DEDICATED_HOST_CPU_UTILIZATION_METRIC';

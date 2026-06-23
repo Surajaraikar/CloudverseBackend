@@ -1,0 +1,1 @@
+export const GCP_HISTORICAL_DAY_SYNC = 364

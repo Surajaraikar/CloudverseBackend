@@ -1,0 +1,13 @@
+node_modules/
+__test__/
+.husky
+.commitlintrc.json
+.eslintignore
+.eslintrc.js
+.prettierrc
+README.md
+data/
+deployment/
+deploy-dev.sh
+deploy-local.sh
+deploy-production.sh

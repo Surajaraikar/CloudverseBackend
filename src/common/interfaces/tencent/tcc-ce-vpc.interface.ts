@@ -1,0 +1,6 @@
+import { Vpc } from 'tencentcloud-sdk-nodejs/tencentcloud/services/vpc/v20170312/vpc_models'
+
+// eslint-disable-next-line @typescript-eslint/no-empty-interface
+export interface TccCeNetworkInterface extends Vpc {
+  regionId?: string
+}

@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/k8s-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("K8S_DATABASE_URL")
+}
+
+model K8sCluster {
+  id            Int            @id @default(autoincrement())
+  createdAt     DateTime       @default(now())
+  cloudId       String?
+  integrationId Int?
+  cloudverseId  Int?           @unique()
+  orgId         Int
+  name          String?
+  provider      String
+  k8sNodes      K8sNode[]
+  k8sNamespaces K8sNamespace[]
+  k8sPods       K8sPod[]
+  variant       Json?
+  isDeleted     Boolean        @default(false)
+}
+
+model K8sNode {
+  id          Int         @id @default(autoincrement())
+  createdAt   DateTime    @default(now())
+  name        String
+  cpuCapacity BigInt?
+  memCapacity BigInt?
+  status      String?
+  clusterId   Int?
+  k8sCluster  K8sCluster? @relation(fields: [clusterId], references: [id])
+  K8sPod      K8sPod[]
+  isDeleted   Boolean     @default(false)
+}
+
+model K8sNamespace {
+  id                Int                @id @default(autoincrement())
+  createdAt         DateTime           @default(now())
+  name              String
+  clusterId         Int?
+  k8sCluster        K8sCluster?        @relation(fields: [clusterId], references: [id])
+  k8sPod            K8sPod[]
+  K8sNamespaceCost  K8sNamespaceCost[]
+  labels            Json?
+  uid               String?
+  statusPhase       String?
+  creationTimestamp DateTime?
+  isDeleted         Boolean            @default(false)
+}
+
+model K8sNamespaceCost {
+  id                    Int           @id @default(autoincrement())
+  createdAt             DateTime      @default(now())
+  cpuCost               Float
+  cpuEfficiency         Float
+  efficiency            Float
+  gpuCost               Float
+  ramCost               Float
+  ramEfficiency         Float
+  pvCost                Float
+  networkCost           Float
+  sharedCost            Float
+  totalCost             Float
+  namespaceId           Int?
+  K8sNamespace          K8sNamespace? @relation(fields: [namespaceId], references: [id])
+  startTime             DateTime?
+  endTime               DateTime?
+  externalCost          Float         @default(0)
+  cpuCoreUsageAverage   Float         @default(0)
+  cpuCoreRequestAverage Float         @default(0)
+  ramByteUsageAverage   Float         @default(0)
+  ramByteRequestAverage Float         @default(0)
+  isDeleted             Boolean       @default(false)
+}
+
+model K8sPod {
+  id                Int                 @id @default(autoincrement())
+  createdAt         DateTime            @default(now())
+  name              String
+  type              String
+  cpuRequests       BigInt?
+  memRequests       BigInt?
+  cpuLimits         BigInt?
+  memLimits         BigInt?
+  clusterId         Int?
+  k8sCluster        K8sCluster?         @relation(fields: [clusterId], references: [id])
+  nodeId            Int?
+  k8sNode           K8sNode?            @relation(fields: [nodeId], references: [id])
+  k8sNamespace      K8sNamespace?       @relation(fields: [namespaceId], references: [id])
+  namespaceId       Int?
+  k8sPodUtilization K8sPodUtilization[]
+  K8sPodCost        K8sPodCost[]
+  podScheduled      Boolean             @default(false)
+  labels            Json?
+  isDeleted         Boolean             @default(false)
+  uid               String?
+  creationTimestamp DateTime?
+  status            String?
+
+  @@index(fields: [clusterId, creationTimestamp], name: "clusterId_creationTimestamp")
+}
+
+model K8sPodUtilization {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  cpu       BigInt?
+  mem       BigInt?
+  pod       K8sPod?  @relation(fields: [k8sPodId], references: [id])
+  k8sPodId  Int?
+  isDeleted Boolean  @default(false)
+
+  @@index(fields: [createdAt], name: "createdAt")
+}
+
+model K8sPodCost {
+  id                    Int      @id @default(autoincrement())
+  createdAt             DateTime @default(now())
+  cpuCost               Float
+  cpuEfficiency         Float
+  efficiency            Float
+  gpuCost               Float
+  ramCost               Float
+  ramEfficiency         Float
+  pvCost                Float
+  networkCost           Float
+  sharedCost            Float
+  totalCost             Float
+  podId                 Int?
+  K8sPod                K8sPod?  @relation(fields: [podId], references: [id])
+  startTime             DateTime
+  endTime               DateTime
+  externalCost          Float
+  cpuCoreUsageAverage   Float
+  cpuCoreRequestAverage Float
+  ramByteUsageAverage   Float
+  ramByteRequestAverage Float
+  isDeleted             Boolean  @default(false)
+
+  @@index(fields: [podId, startTime], name: "podId_startTime")
+}

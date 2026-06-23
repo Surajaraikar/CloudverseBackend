@@ -1,0 +1,24 @@
+name: CICD
+on:
+  push:
+    branches:
+      - main
+      - test
+      - production
+    tags:
+      - "*"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+ cicd:
+   name: CICD
+   uses: CloudVerse-Pte-Ltd/workflow/.github/workflows/main.yml@cloud-provider-driver-test
+   with:
+     SERVICE: cloud-provider-driver
+   secrets:
+     GCP_CREDS: ${{ secrets.GCP_CREDS }}
+     GH_TOKEN_NEW: ${{ secrets.GH_TOKEN_NEW }}

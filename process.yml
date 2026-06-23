@@ -1,0 +1,7 @@
+apps:
+  - name: 'Cloud Provider'
+    script: 'dist/main.js'
+    instances: 'max'
+    autorestart: true
+    watch: false
+    ignore_watch: ['node_modules']

@@ -1,0 +1,26 @@
+import { registerEnumType } from '@nestjs/graphql'
+
+export enum RecommendationOverviewEnum {
+  IDLE_RESOURCE = 'IDLE_RESOURCE',
+  RIGHTSIZING = 'RIGHTSIZING',
+  PURCHASE_PLANNING = 'PURCHASE_PLANNING',
+  LOAD_BALANCER = 'LOAD_BALANCER',
+  SNAPSHOTS = 'SNAPSHOTS',
+  PUBLIC_IPS = 'PUBLIC_IPS',
+  IDLE_VM = 'IDLE_VM',
+  RESERVED_INSTANCES = 'RESERVED_INSTANCES',
+  SAVING_PLANS = 'SAVING_PLANS',
+  VM_RIGHTSIZING = 'VM_RIGHTSIZING',
+  SPOT = 'SPOT',
+  UNDERUTILIZED_PAAS = 'UNDERUTILIZED_PAAS',
+  LICENSING = 'LICENSING',
+  DATABASES = 'DATABASES',
+  KUBERNETES = 'KUBERNETES',
+  VOLUME = 'VOLUME',
+  NAT_GATEWAY = 'NAT_GATEWAY',
+  OTHERS = 'OTHERS',
+}
+registerEnumType(RecommendationOverviewEnum, {
+  name: 'RecommendationOverviewEnum',
+  description: undefined,
+})

@@ -1,0 +1,4215 @@
+generator client {
+    provider        = "prisma-client-js"
+    previewFeatures = ["views"]
+    binaryTargets   = ["native", "debian-openssl-1.1.x"]
+}
+
+datasource db {
+    provider  = "postgresql"
+    url       = env("DATABASE_URL")
+    directUrl = env("MIGRATION_DATABASE_URL")
+}
+
+model Integration {
+    id                          Int                           @id @unique @default(autoincrement())
+    userId                      Int
+    orgId                       Int
+    name                        String
+    provider                    CloudProvider
+    status                      IntegrationStatus             @default(INITIALIZING)
+    cloudIdentity               String?
+    variant                     Json?
+    credentials                 Json?
+    //curConfig example:    {"bucket_name": "", "report_prefix": "", "report_name": ""}
+    curConfig                   Json?
+    isConnected                 Boolean                       @default(false)
+    isSyncHistorical            Boolean                       @default(true)
+    message                     String?
+    lastSyncedTime              DateTime?                     @db.Timestamptz(3)
+    integrationMethod           IntegrationMethod
+    isDeleted                   Boolean                       @default(false)
+    lastConnectionTriggeredAt   DateTime?                     @default(now())
+    updatedBy                   Int?
+    createdAt                   DateTime                      @default(now())
+    updatedAt                   DateTime                      @updatedAt
+    jobInfo                     JobInfo[]
+    StatisticDaily              StatisticDaily[]
+    parentId                    Int?
+    parentName                  String?
+    integrationType             IntegrationType               @default(MEMBER)
+    SnapshotResource            SnapshotResource[]
+    ReportSnapshotAsset         ReportSnapshotAsset[]
+    Reservation                 Reservation[]
+    SavingsPlan                 SavingsPlan[]
+    SavingsPlanCoverage         SavingsPlanCoverageDaily[]
+    ReservationsCoverage        ReservationsCoverageDaily[]
+    accountTagMapping           AccountTagMapping[]
+    CostDailyUsageType          CostDailyUsageType[]
+    CreditDiscountByIntegration CreditDiscountByIntegration[]
+    CostService                 CostService[]
+    AwsCostByServices           AwsCostByServices[]
+    AwsCloudWatchReport         AwsCloudWatchReport[]
+    AwsServicesReport           AwsServicesReport[]
+    AwsResourceTag              AwsResourceTag[]
+    AwsBillingReport            AwsBillingReport[]
+    oracleCostAndUsage          OracleCostAndUsage[]
+    subOrgAccountMapping        SubOrgAccountMapping[]
+    Tag                         Tag[]
+    DatabricksCostAndUsage      DatabricksCostAndUsage[]
+    SkuRegionRecommendation     SkuRegionRecommendation[]
+    SkuProviderRecommendation   SkuProviderRecommendation[]
+    SkuPlatformRecommendation   SkuPlatformRecommendation[]
+    CostDailyByService          CostDailyByService[]          @relation("CostDailyByServiceToIntegration")
+    CostDailyByAccount          CostDailyByAccount[]          @relation("IntegrationToCostDailyByAccount")
+
+    @@index([orgId], name: "idx_integration_orgid")
+    @@map("integration")
+}
+
+model Announcement {
+    id          Int           @id @default(autoincrement())
+    provider    CloudProvider
+    service     String
+    title       String
+    url         String
+    publishedAt DateTime
+    type        String?
+    summary     String?
+    rawId       String
+    raw         Json?
+    createdAt   DateTime      @default(now())
+    updatedAt   DateTime      @default(now()) @updatedAt
+
+    @@unique([provider, service, rawId], name: "uq_announcement_provider_service_rawid")
+    @@index([provider, service, publishedAt], name: "idx_announcement_provider_service_published")
+    @@map("announcement")
+}
+
+model Event {
+    id                Int      @id @default(autoincrement())
+    orgId             Int
+    eventId           BigInt?
+    eventName         String   @db.VarChar(255)
+    serviceName       String   @db.VarChar(255)
+    type              String?  @db.VarChar(100)
+    provider          String?  @db.VarChar(100)
+    scope             String[] @default([])
+    startDate         DateTime?
+    endDate           DateTime?
+    expectedDirection String?  @db.VarChar(10)
+    expectedCost      BigInt?
+    expectedServices  String?  @db.Text
+    criticality       String?  @db.VarChar(50)
+    eventImpact       Float?
+    confidence        Float?
+    owner             String?  @db.VarChar(255)
+    comments          String?  @db.Text
+    linkedPredictiveAnomaly BigInt[] @default([])
+    marked            Boolean?
+    createdAt         DateTime @default(now())
+    updatedAt         DateTime @updatedAt
+
+    @@map("events")
+}
+
+model SubOrgAccountMapping {
+    id            Int         @id @unique @default(autoincrement())
+    integrationId Int
+    integration   Integration @relation(fields: [integrationId], references: [id])
+    orgId         Int
+
+    @@map("sub_org_account_mapping")
+}
+
+model AccountTagMapping {
+    id            Int         @id @unique @default(autoincrement())
+    tagId         Int
+    tag           Tag         @relation(fields: [tagId], references: [id])
+    integrationId Int
+    intergration  Integration @relation(fields: [integrationId], references: [id])
+
+    @@unique([integrationId, tagId])
+    @@map("account_tag_mapping")
+}
+
+model SavingsPlanCoverageDaily {
+    id                        Int      @id @unique @default(autoincrement())
+    integrationId             Int
+    date                      DateTime
+    spendCoveredBySavingsPlan Float
+    onDemandCost              Float
+    totalCost                 Float
+    coveragePercentage        Float
+    createdAt                 DateTime @default(now())
+    updatedAt                 DateTime @updatedAt
+
+    integration Integration @relation(fields: [integrationId], references: [id])
+
+    @@unique([integrationId, date])
+    @@map("savings_plan_coverage_daily")
+}
+
+model SavingsPlanUtilizationDaily {
+    id                     Int         @id @unique @default(autoincrement())
+    savingsPlan            SavingsPlan @relation(fields: [savingsPlanId], references: [id])
+    savingsPlanId          Int
+    date                   DateTime
+    createdAt              DateTime    @default(now())
+    updatedAt              DateTime    @updatedAt
+    netSavings             Float
+    onDemandCostEquivalent Float
+    totalCommitment        Float
+    usedCommitment         Float
+    unusedCommitment       Float
+    percentage             Float
+    purchase               Float?
+
+    @@unique([savingsPlanId, date])
+    @@map("savings_plan_utilization_daily")
+}
+
+model SavingsPlan {
+    id                     Int                           @id @unique @default(autoincrement())
+    integrationId          Int
+    offeringId             String
+    // identity is savingPlanId from cloud provider
+    identity               String
+    arn                    String
+    name                   String?
+    description            String?
+    start                  DateTime
+    end                    DateTime
+    state                  String
+    type                   String
+    paymentOption          String?
+    productTypes           String[]
+    currencyUnit           String?
+    commitment             Float?
+    upfrontPaymentAmount   Float?
+    recurringPaymentAmount Float?
+    termDurationInSeconds  Float?
+    // from cud
+    cores                  Float?
+    memory                 Float?
+    disks                  Float?
+    gpus                   Float?
+    isAutoRenew            Boolean?                      @default(false)
+    region                 String?
+    instanceFamily         String?
+    createdAt              DateTime                      @default(now())
+    updatedAt              DateTime                      @updatedAt
+    integration            Integration                   @relation(fields: [integrationId], references: [id])
+    utilizations           SavingsPlanUtilizationDaily[]
+    isDeleted              Boolean                       @default(false)
+    tags                   Json?
+
+    @@unique([identity, integrationId])
+    @@map("savings_plan")
+}
+
+model SavingsAllocationMonthly {
+    id              Int             @id @unique @default(autoincrement())
+    perspectiveId   Int
+    orgId           Int
+    perspectiveType PerspectiveType
+    allocatedValue  Float
+    allocatedUnit   String
+    criteriaType    String
+    currencyUnit    String          @default("USD")
+    createdAt       DateTime        @default(now())
+    updatedAt       DateTime        @updatedAt
+    date            DateTime
+
+    @@unique([perspectiveId, perspectiveType, date])
+    @@map("savings_allocation_monthly")
+}
+
+model ResourceCategory {
+    id            Int                  @id @unique @default(autoincrement())
+    name          String
+    label         String?
+    type          ResourceCategoryType @default(SYSTEM)
+    createdAt     DateTime             @default(now())
+    updatedAt     DateTime             @updatedAt
+    resourceTypes ResourceType[]
+
+    @@map("resource_category")
+}
+
+model ResourceType {
+    id                        Int                         @id @unique @default(autoincrement())
+    name                      String                      @unique
+    label                     String?
+    categoryId                Int
+    category                  ResourceCategory            @relation(fields: [categoryId], references: [id])
+    createdAt                 DateTime                    @default(now())
+    updatedAt                 DateTime                    @updatedAt
+    jobInfo                   JobInfo[]
+    utilChart                 UtilizationChart[]
+    containerNode             ContainerNode[]
+    containerPersistentVolume ContainerPersistentVolume[]
+    thresholdMapping          ThresholdMapping[]
+    ResourceDrilldownMapping  ResourceDrilldownMapping[]
+
+    @@index(fields: [name], name: "resource_type_name_index")
+    @@index(fields: [categoryId], name: "resource_type_categoryId_index")
+    @@map("resource_type")
+}
+
+model JobInfo {
+    id                        Int                         @id @unique @default(autoincrement())
+    name                      String?
+    resourceTypeId            Int
+    resourceType              ResourceType                @relation(fields: [resourceTypeId], references: [id])
+    integrationId             Int
+    integration               Integration                 @relation(fields: [integrationId], references: [id])
+    status                    JobStatus                   @default(UNFINISHED)
+    isDeleted                 Boolean                     @default(false)
+    createdAt                 DateTime                    @default(now())
+    updatedAt                 DateTime                    @updatedAt
+    resourceData              ResourceData[]
+    costDaily                 CostDaily[]
+    costDailyByRegion         CostDailyByRegion[]
+    costDailyByZone           CostDailyByZone[]
+    costDailyByDepartment     CostDailyByDepartment[]
+    costWeekly                CostWeekly[]
+    costWeeklyByRegion        CostWeeklyByRegion[]
+    costWeeklyByZone          CostWeeklyByZone[]
+    costWeeklyByDepartment    CostWeeklyByDepartment[]
+    costMonthly               CostMonthly[]
+    costMonthlyByRegion       CostMonthlyByRegion[]
+    costMonthlyByZone         CostMonthlyByZone[]
+    costMonthlyByDepartment   CostMonthlyByDepartment[]
+    costMonthlyByIntegration  CostMonthlyByIntegration[]
+    costQuarterly             CostQuarterly[]
+    CostMonthlyByResourceType CostMonthlyByResourceType[]
+    CostWeeklyByResourceType  CostWeeklyByResourceType[]
+    CostDailyByResourceType   CostDailyByResourceType[]
+    costBilling               CostBilling[]
+    recommendation            Recommendation[]
+    recommenderInsight        RecommenderInsight[]
+    ResourceMetricsDaily      ResourceMetricsDaily[]
+    resourceMetricsHourly     ResourceMetricsHourly[]
+    resourceMetricsWeekly     ResourceMetricsWeekly[]
+    resourceMetricsMonthly    ResourceMetricsMonthly[]
+    SnapshotRecommendation    SnapshotRecommendation[]
+
+    @@unique([integrationId, resourceTypeId])
+    @@map("job_info")
+}
+
+model ResourceGroup {
+    id                    Int           @id @unique @default(autoincrement())
+    orgId                 Int
+    pullFromIntegrationId Int?
+    resourceGroupName     String
+    resourceGroupCode     String
+    provider              CloudProvider
+    createdAt             DateTime      @default(now())
+    updatedAt             DateTime      @updatedAt
+    integrationId         Int?
+
+    @@unique([orgId, resourceGroupCode, provider], name: "filter_service_orgId_serviceCode_provider_index")
+    @@map("resource_group")
+}
+
+model ResourceData {
+    id                       Int                          @id @unique @default(autoincrement())
+    cloudId                  String
+    name                     String?
+    jobInfoId                Int
+    jobInfo                  JobInfo                      @relation(fields: [jobInfoId], references: [id])
+    variant                  Json?
+    isDeleted                Boolean                      @default(false)
+    resourceState            ResourceDataState            @default(UNKNOWN)
+    resourceCreatedTime      DateTime?
+    regionId                 String?
+    region                   RegionMapping?               @relation(fields: [regionId], references: [regionId])
+    zoneId                   String?
+    createdBy                Int?
+    updatedBy                Int?
+    createdAt                DateTime                     @default(now())
+    updatedAt                DateTime                     @updatedAt
+    tagMapping               TagMapping[]
+    accruedCost              Float?
+    pricingMode              ResourceDataPricingModeEnum? @default(ON_DEMAND)
+    productMapping           ProductMapping[]
+    recommendation           Recommendation[]
+    recommenderInsight       RecommenderInsight[]
+    container                Container?
+    resourceStateObservation ResourceStateObservation[]
+    thresholdObservation     ThresholdObservation[]
+    thresholdResult          ThresholdResult[]
+    costDailyAverage         CostDailyAverage[]
+    CostPredictionDaily      CostPredictionDaily[]
+    SnapshotResource         SnapshotResource[]
+    commonServiceMapping     CommonServiceMapping[]
+    SnapshotCommonService    SnapshotCommonService[]
+    SnapshotProductMapping   SnapshotProductMapping[]
+    SnapshotTagMapping       SnapshotTagMapping[]
+    SnapshotRecommendation   SnapshotRecommendation[]
+    ReportSnapshotAsset      ReportSnapshotAsset[]
+
+    @@map("resource_data")
+}
+
+model Container {
+    id                    Int                              @id @unique @default(autoincrement())
+    name                  String?
+    resourceDataId        Int                              @unique
+    resourceData          ResourceData                     @relation(fields: [resourceDataId], references: [id])
+    clusterIpv4Cidr       String?
+    version               String?
+    autoScaling           Boolean                          @default(false)
+    autopilot             Boolean                          @default(false)
+    variant               Json?
+    isDeleted             Boolean                          @default(false)
+    createdBy             Int?
+    updatedBy             Int?
+    createdAt             DateTime                         @default(now())
+    updatedAt             DateTime                         @updatedAt
+    containerNode         ContainerNode[]
+    namespace             ContainerNamespace[]
+    persistentVolume      ContainerPersistentVolume[]
+    persistentVolumeClaim ContainerPersistentVolumeClaim[]
+    type                  ContainerType?
+
+    @@map("container")
+}
+
+model ContainerNode {
+    id             Int            @id @unique @default(autoincrement())
+    cloudId        String
+    name           String
+    containerId    Int?
+    container      Container?     @relation(fields: [containerId], references: [id])
+    variant        Json?
+    isDeleted      Boolean        @default(false)
+    createdBy      Int?
+    updatedBy      Int?
+    createdAt      DateTime       @default(now())
+    updatedAt      DateTime       @updatedAt
+    accruedCost    Float?
+    containerPod   ContainerPod[]
+    resourceTypeId Int?
+    resourceType   ResourceType?  @relation(fields: [resourceTypeId], references: [id])
+    instanceType   String?
+
+    @@unique([cloudId, containerId, name, isDeleted])
+    @@map("container_node")
+}
+
+model ContainerNamespace {
+    id                              Int                               @id @unique @default(autoincrement())
+    cloudId                         String?
+    name                            String
+    containerId                     Int?
+    resourceState                   ResourceDataState                 @default(UNKNOWN)
+    container                       Container?                        @relation(fields: [containerId], references: [id])
+    resourceCreatedTime             DateTime?
+    createdAt                       DateTime                          @default(now())
+    updatedAt                       DateTime                          @updatedAt
+    variant                         Json?
+    isDeleted                       Boolean                           @default(false)
+    containerPod                    ContainerPod[]
+    labelMapping                    LabelMapping[]
+    ProductNamespaceMapping         ProductNamespaceMapping[]
+    SnapshotCommonServiceNamespace  SnapshotCommonServiceNamespace[]
+    CommonServiceNamespaceMapping   CommonServiceNamespaceMapping[]
+    SnapshotProductNamespaceMapping SnapshotProductNamespaceMapping[]
+    persistentVolumeClaim           ContainerPersistentVolumeClaim[]
+
+    @@map("container_namespace")
+}
+
+model ContainerPersistentVolume {
+    id                    Int                              @id @unique @default(autoincrement())
+    cloudId               String?
+    name                  String
+    capacity              String
+    storageClass          String
+    reclaimPolicy         String
+    accessModes           String
+    containerId           Int?
+    resourceState         ResourceDataState                @default(UNKNOWN)
+    container             Container?                       @relation(fields: [containerId], references: [id])
+    resourceCreatedTime   DateTime?
+    createdAt             DateTime                         @default(now())
+    updatedAt             DateTime                         @updatedAt
+    variant               Json?
+    isDeleted             Boolean                          @default(false)
+    labelMapping          LabelMapping[]
+    resourceDataId        Int?
+    resourceTypeId        Int?
+    resourceType          ResourceType?                    @relation(fields: [resourceTypeId], references: [id])
+    persistentVolumeClaim ContainerPersistentVolumeClaim[]
+
+    @@map("container_persistent_volume")
+}
+
+model ContainerPersistentVolumeClaim {
+    id                   Int                        @id @unique @default(autoincrement())
+    cloudId              String?
+    name                 String
+    capacity             String
+    storageClass         String
+    reclaimPolicy        String
+    accessModes          String
+    resourceState        ResourceDataState          @default(UNKNOWN)
+    containerId          Int?
+    container            Container?                 @relation(fields: [containerId], references: [id])
+    containerNamespaceId Int?
+    containerNamespace   ContainerNamespace?        @relation(fields: [containerNamespaceId], references: [id])
+    persistentVolumesId  Int?
+    persistentVolumes    ContainerPersistentVolume? @relation(fields: [persistentVolumesId], references: [id])
+    resourceCreatedTime  DateTime?
+    createdAt            DateTime                   @default(now())
+    updatedAt            DateTime                   @updatedAt
+    variant              Json?
+    isDeleted            Boolean                    @default(false)
+    labelMapping         LabelMapping[]
+    containerPod         ContainerPod[]
+
+    @@map("container_persistent_volume_claim")
+}
+
+model ContainerPod {
+    id                        Int                         @id @unique @default(autoincrement())
+    cloudId                   String?
+    name                      String
+    resourceState             ResourceDataState           @default(UNKNOWN)
+    containerId               Int?
+    containerNodeId           Int?
+    containerNode             ContainerNode?              @relation(fields: [containerNodeId], references: [id])
+    containerNamespaceId      Int?
+    containerNamespace        ContainerNamespace?         @relation(fields: [containerNamespaceId], references: [id])
+    resourceCreatedTime       DateTime?
+    createdAt                 DateTime                    @default(now())
+    updatedAt                 DateTime                    @updatedAt
+    variant                   Json?
+    isDeleted                 Boolean                     @default(false)
+    isScheduled               Boolean                     @default(true)
+    labelMapping              LabelMapping[]
+    ProductPodMapping         ProductPodMapping[]
+    SnapshotCommonServicePod  SnapshotCommonServicePod[]
+    CommonServicePodMapping   CommonServicePodMapping[]
+    SnapshotProductPodMapping SnapshotProductPodMapping[]
+
+    persistentVolumeClaim ContainerPersistentVolumeClaim[]
+
+    @@map("container_pod")
+}
+
+model CostDaily {
+    id               Int      @id @unique @default(autoincrement())
+    cloudId          String
+    jobInfoId        Int
+    jobInfo          JobInfo  @relation(fields: [jobInfoId], references: [id])
+    startDate        DateTime
+    endDate          DateTime
+    amount           Float
+    amountInUsd      Float?
+    currencyUnit     String?
+    usageQuantity    Float?
+    usageUnit        String?
+    onDemandCost     Float?
+    credit           Float?   @default(0)
+    isSavingsApplied Boolean  @default(false)
+    createdAt        DateTime @default(now())
+    updatedAt        DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, cloudId, startDate], name: "UQ_CostDaily_JobId_CloudId_StartDate")
+    @@map("cost_daily")
+}
+
+model FilterService {
+    id                    Int           @id @unique @default(autoincrement())
+    orgId                 Int
+    pullFromIntegrationId Int?
+    serviceName           String
+    serviceCode           String
+    provider              CloudProvider
+    createdAt             DateTime      @default(now())
+    updatedAt             DateTime      @updatedAt
+
+    @@unique([orgId, serviceCode, provider], name: "filter_service_orgId_serviceCode_provider_index")
+    @@map("filter_service")
+}
+
+model FilterRegion {
+    id                    Int           @id @unique @default(autoincrement())
+    orgId                 Int
+    pullFromIntegrationId Int?
+    regionName            String
+    regionCode            String
+    provider              CloudProvider
+    createdAt             DateTime      @default(now())
+    updatedAt             DateTime      @updatedAt
+
+    @@unique([orgId, regionCode, provider], name: "filter_region_orgId_regionCode_provider_index")
+    @@map("filter_region")
+}
+
+model CostService {
+    id                Int         @id @unique @default(autoincrement())
+    skuId             String?
+    integrationId     Int
+    integration       Integration @relation(fields: [integrationId], references: [id])
+    serviceName       String
+    type              String?
+    date              DateTime
+    amount            Float
+    amountInUsd       Float?
+    onDemandCost      Float?
+    onDemandCostInUsd Float?
+    currencyUnit      String?
+    credit            Float?      @default(0)
+    discount          Float?      @default(0)
+    createdAt         DateTime    @default(now())
+    updatedAt         DateTime    @updatedAt
+
+    @@unique([integrationId, date, serviceName, type], name: "UQ_CostService_IntegrationId_Date")
+    @@map("cost_service")
+}
+
+model CostDailyByService {
+    id                 Int         @id @default(autoincrement())
+    orgId              Int?
+    provider           CloudProvider?
+    identity           String?
+    identityName       String?
+    integrationId      Int?
+    integration        Integration? @relation("CostDailyByServiceToIntegration", fields: [integrationId], references: [id])
+    serviceName        String
+    date               DateTime
+    actualCost         Float?
+    actualCostInUsd    Float?
+    standardDeviation  Float?
+    lowerControlLimit  Float?
+    upperControlLimit  Float?
+    isAnomaly          Boolean     @default(false)
+    anomalyType        AnomalyType? @map("anomalyType")
+    sampleSize         Int?
+    average            Float?
+    averageInUsd       Float?
+    forecast           Float?
+    forecastInUsd      Float?
+    impactCost         Float?
+    impactPercent      Float?
+    severity           String?
+    currencyUnit       String?
+    usageQuantity      Float?
+    usageUnit          String?
+    averageUsage       Float?
+    usageImpact        Float?
+    usageImpactPercent Float?
+    // New status fields
+    status             String      @default("NEW")
+    statusReason       String?
+    statusUpdatedAt    DateTime    @default(now())
+    aiInsights         Json?
+    createdAt          DateTime    @default(now())
+    updatedAt          DateTime    @default(now()) @updatedAt
+
+    // Optional relationship (you don't need to use this in your code)
+    statusHistory CostServiceStatusHistory[] @relation("CostServiceStatusHistoryToCostDailyByService")
+
+    @@unique([integrationId, serviceName, date])
+    @@unique([orgId, provider, identity, serviceName, date], name: "uq_cdbs_org_provider_identity_service_date")
+    @@index([integrationId, date])
+    @@index([integrationId, serviceName])
+    @@index([integrationId, date, isAnomaly])
+    @@index([integrationId, date, status])
+    @@index([integrationId, date, isAnomaly, impactCost], name: "idx_cost_daily_by_service_orgid_date_isanomaly_impact")
+    @@index([integrationId, serviceName, date, status], name: "idx_cost_daily_by_service_integrationid_servicename_date_status")
+    @@index([integrationId, date, anomalyType], name: "idx_cost_daily_by_service_integrationid_date_anomalytype")
+    @@index([integrationId, date, serviceName, statusUpdatedAt(sort: Desc)], name: "idx_cdbs_status_lookup")
+    @@index([integrationId, date, serviceName, usageUnit, actualCostInUsd], name: "idx_cdbs_usageunit_lookup")
+    @@index([integrationId, date, serviceName], name: "idx_cdbs_aiinsights_lookup")
+    @@index([integrationId, date, isAnomaly, impactCost, averageInUsd], name: "idx_cdbs_anomaly_filter")
+    @@index([orgId, provider, identity, date], name: "idx_cdbs_org_provider_identity_date")
+    @@index([orgId, provider, date], name: "idx_cdbs_org_provider_date")
+    // Note: Function-based index exists in database: idx_cdbs_servicename_lower on (integrationId, date, LOWER(serviceName))
+    // This index is defined in migration 20251203074032_add_index_cost_daily_by_service
+    @@map("cost_daily_by_service")
+}
+
+model CostDailyServiceAgg {
+    id                   Int          @id @default(autoincrement())
+    orgId                Int
+    serviceName          String
+    provider             CloudProvider?
+    date                 DateTime
+    actualCostInUsd      Float?
+    averageCostInUsd     Float?
+    predictedCostInUsd   Float?
+    lowerControlLimit    Float?
+    upperControlLimit    Float?
+    impactCost           Float?
+    impactPercent        Float?
+    tenantImpactCost     Float?
+    contributionPct      Float?
+    contributionRank     Int?
+    isTopContributor     Boolean      @default(false)
+    isAnomaly            Boolean      @default(false)
+    anomalyType          AnomalyType?
+    severity             String?
+    integrationCount     Int?
+    createdAt            DateTime     @default(now())
+    updatedAt            DateTime     @default(now()) @updatedAt
+
+    @@unique([orgId, serviceName, date], name: "uq_cost_daily_service_agg_org_service_date")
+    @@index([orgId, date, isTopContributor], name: "idx_cds_agg_org_date_top")
+    @@index([orgId, date, isAnomaly], name: "idx_cds_agg_org_date_anomaly")
+    @@index([orgId, date, contributionRank], name: "idx_cds_agg_org_date_rank")
+    @@map("cost_daily_service_agg")
+}
+
+model DatabricksCostAndUsage {
+    id                    Int         @id @unique @default(autoincrement())
+    orgId                 Int
+    pullFromIntegrationId Int
+    pullFromIntegration   Integration @relation(fields: [pullFromIntegrationId], references: [id])
+    operation             String?     @default("Usage")
+    integrationId         Int?
+    workspaceId           String
+    clusterId             String
+    clusterName           String?
+    clusterNodeType       String?
+    date                  DateTime
+    region                String?
+    sku                   String?
+    tags                  Json?
+    dbus                  Float?
+    machineHours          Float?
+    clusterOwnerUserName  String?
+    amount                Float?
+    amountInUsd           Float?
+    currencyUnit          String?
+    serviceName           String?
+    usageUnit             String?
+    createdAt             DateTime    @default(now())
+    updatedAt             DateTime    @updatedAt
+
+    @@index([orgId, date], name: "databricks_cost_and_usage_orgid_date_index")
+    @@index([integrationId, date], name: "databricks_cost_and_usage_integrationId_date_index")
+    @@map("databricks_cost_and_usage")
+}
+
+model AzureCostAndUsage {
+    id                     String    @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    pullFromIntegrationId  Int
+    integrationId          Int?
+    orgId                  Int
+    invoiceSectionName     String?
+    accountName            String?
+    accountOwnerId         String?
+    subscriptionId         String?
+    subscriptionName       String?
+    resourceGroup          String?
+    resourceLocation       String?
+    date                   DateTime
+    productName            String?
+    meterCategory          String?
+    meterSubCategory       String?
+    meterId                String?
+    meterName              String?
+    meterRegion            String?
+    unitOfMeasure          String?
+    quantity               Float?
+    effectivePrice         Float?
+    costInBillingCurrency  Float?
+    costCenter             String?
+    consumedService        String?
+    resourceId             String?
+    tags                   Json?
+    offerId                String?
+    additionalInfo         String?
+    serviceInfo1           String?
+    serviceInfo2           String?
+    resourceName           String?
+    reservationId          String?
+    reservationName        String?
+    unitPrice              Float?
+    productOrderId         String?
+    productOrderName       String?
+    term                   String?
+    publisherType          String?
+    publisherName          String?
+    chargeType             String?
+    frequency              String?
+    pricingModel           String?
+    availabilityZone       String?
+    billingAccountId       String?
+    billingAccountName     String?
+    billingCurrencyCode    String?
+    billingPeriodStartDate DateTime?
+    billingPeriodEndDate   DateTime?
+    billingProfileId       String?
+    billingProfileName     String?
+    invoiceSectionId       String?
+    isAzureCreditEligible  Boolean?
+    partNumber             String?
+    payGPrice              Float?
+    planName               String?
+    serviceFamily          String?
+    costAllocationRuleName String?
+    benefitId              String?
+    benefitName            String?
+    createdAt              DateTime  @default(now())
+    updatedAt              DateTime  @default(now()) @updatedAt
+
+    @@unique([id, date])
+    @@index([date, subscriptionId, orgId, resourceGroup, meterCategory])
+    @@map("azure_cost_and_usage")
+}
+
+model DatabricksSkuPricing {
+    id             Int           @id @unique @default(autoincrement())
+    accountId      String
+    skuName        String
+    cloud          CloudProvider
+    currencyUnit   String
+    usageUnit      String
+    pricing        Json
+    serviceName    String?
+    region         String?
+    defaultPricing Float
+    createdAt      DateTime      @default(now())
+
+    @@map("databricks_sku_pricing")
+}
+
+model InstanceTypeMapping {
+    id              Int           @id @unique @default(autoincrement())
+    name            String
+    provider        CloudProvider
+    regionId        String
+    cpu             Float
+    memory          Float
+    operatingSystem String?
+    tenancy         String?
+    hourlyCost      Float?
+    createdAt       DateTime      @default(now())
+    updatedAt       DateTime      @updatedAt
+    variant         Json?
+    isDeleted       Boolean       @default(false)
+
+    @@unique(fields: [name, provider, regionId, operatingSystem, tenancy], name: "UQ_InstanceTypeMapping_Name_Provider_RegionId_Operating_System_Tenancy")
+    @@map("instance_type_mapping")
+}
+
+model ReservedInstanceTypeMapping {
+    id         Int           @id @unique @default(autoincrement())
+    name       String
+    provider   CloudProvider
+    regionId   String
+    year       Int?
+    type       String?
+    hourlyCost Float?
+    createdAt  DateTime      @default(now())
+    updatedAt  DateTime      @updatedAt
+    variant    Json?
+    platform   String?
+
+    @@unique([name, year, provider, regionId, platform], map: "reserved_instance_type_mapping_name_year_provider_regionid_plat")
+    @@map("reserved_instance_type_mapping")
+}
+
+model ServicePricing {
+    // DynamoDB
+    // https://b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/dynamodb/USD/current/dynamodb.json
+    id          Int           @id @unique @default(autoincrement())
+    service     String
+    type        String?
+    name        String?
+    provider    CloudProvider
+    regionId    String?
+    hourlyCost  Float?
+    pricingMode PricingMode?  @default(ON_DEMAND)
+    createdAt   DateTime      @default(now())
+    updatedAt   DateTime      @updatedAt
+    variant     Json?
+
+    @@unique(fields: [service, type, name, provider, regionId], name: "UQ_ServicePricing_Service_Type_Name_Provider_RegionId")
+    @@map("service_pricing")
+}
+
+model CostDailyAverage {
+    id                Int           @id @unique @default(autoincrement())
+    resourceDataId    Int?
+    resourceData      ResourceData? @relation(fields: [resourceDataId], references: [id])
+    // Standard Deviation can be calculated once the mean/average is calculated
+    // https://www.khanacademy.org/math/statistics-probability/summarizing-quantitative-data/variance-standard-deviation-population/a/calculating-standard-deviation-step-by-step#:~:text=Step%201%3A%20Find%20the%20mean,the%20number%20of%20data%20points.
+    standardDeviation Float?
+    lowerControlLimit Float?
+    upperControlLimit Float?
+    isAnomaly         Boolean?
+    date              DateTime
+    // Sample size is the number of data points used to calculate the average
+    sampleSize        Int?
+    // value is the current value of the resource
+    // the value will be null if the resource does not enough data to calculate the average (not enough the sample)
+    average           Float?
+    averageInUsd      Float?
+    // forecast is the predicted value of the resource
+    // forecast is only available for some resources
+    // the forecast will be null if the resource does not have a forecast
+    forecast          Float?
+    forecastInUsd     Float?
+    // example: USD, VND, ...
+    currencyUnit      String?
+    createdAt         DateTime      @default(now())
+    updatedAt         DateTime      @updatedAt
+
+    @@unique(fields: [resourceDataId, date], name: "UQ_CostDailyAverage_ResourceDataId_Datetime")
+    @@map("cost_daily_average")
+}
+
+model CostDailyByTenant {
+    id                Int      @id @unique @default(autoincrement())
+    orgId             Int
+    actualCost        Float?
+    actualCostInUsd   Float?
+    // Standard Deviation can be calculated once the mean/average is calculated
+    // https://www.khanacademy.org/math/statistics-probability/summarizing-quantitative-data/variance-standard-deviation-population/a/calculating-standard-deviation-step-by-step#:~:text=Step%201%3A%20Find%20the%20mean,the%20number%20of%20data%20points.
+    standardDeviation Float?
+    lowerControlLimit Float?
+    upperControlLimit Float?
+    isAnomaly         Boolean?
+    anomalyType       AnomalyType? @map("anomalyType")
+    date              DateTime
+    // Sample size is the number of data points used to calculate the average
+    sampleSize        Int?
+    // value is the current value of the resource
+    // the value will be null if the resource does not enough data to calculate the average (not enough the sample)
+    average           Float?
+    averageInUsd      Float?
+    // forecast is the predicted value of the resource
+    // forecast is only available for some resources
+    // the forecast will be null if the resource does not have a forecast
+    forecast          Float?
+    forecastInUsd     Float?
+    currencyUnit      String?
+    createdAt         DateTime @default(now())
+    updatedAt         DateTime @updatedAt
+
+    @@unique([orgId, date], name: "UQ_CostDailyAverage_OrgId_Datetime")
+    @@index([orgId, date, isAnomaly], name: "idx_cost_daily_by_tenant_orgid_date_isanomaly")
+    @@index([orgId, date, actualCostInUsd], name: "idx_cost_daily_by_tenant_orgid_date_actualcost")
+    @@index([orgId, date, anomalyType], name: "idx_cost_daily_by_tenant_orgid_date_anomalytype")
+    @@map("cost_daily_by_tenant")
+}
+
+model CostDailyByProductDrilldown {
+    id              Int                @id @unique @default(autoincrement())
+    productId       Int
+    drilldownId     Int?
+    drilldown       ResourceDrilldown? @relation(fields: [drilldownId], references: [id])
+    provider        String
+    orgId           Int
+    date            DateTime
+    actualCostInUsd Float
+    createdAt       DateTime           @default(now())
+    updatedAt       DateTime           @updatedAt
+
+    @@unique([productId, date, drilldownId, provider], name: "UQ_CostDailyByProductDrilldown_ProductId_Date_DrilldownId")
+    @@map("cost_daily_by_product_drilldown")
+}
+
+model CostDailyByCommonServiceDrilldown {
+    id              Int                @id @unique @default(autoincrement())
+    commonServiceId Int
+    drilldownId     Int?
+    drilldown       ResourceDrilldown? @relation(fields: [drilldownId], references: [id])
+    provider        String
+    orgId           Int
+    date            DateTime
+    actualCostInUsd Float
+    createdAt       DateTime           @default(now())
+    updatedAt       DateTime           @updatedAt
+
+    @@unique([commonServiceId, date, drilldownId, provider], name: "UQ_CostDailyByCommonServiceDrilldown_CommonServiceId_Date_DrilldownId")
+    @@map("cost_daily_by_common_service_drilldown")
+}
+
+model CostDailyByProduct {
+    id                Int                @id @unique @default(autoincrement())
+    orgId             Int
+    productId         Int
+    actualCost        Float?
+    actualCostInUsd   Float?
+    tax               Float?             @default(0)
+    onDemandCostInUsd Float?
+    potentialSaving   Float?
+    health            PerspectiveHealth?
+    computeCost       Float?             @default(0)
+    storageCost       Float?             @default(0)
+    networkCost       Float?             @default(0)
+    paasCost          Float?             @default(0)
+    restCost          Float?             @default(0)
+    // Standard Deviation can be calculated once the mean/average is calculated
+    // https://www.khanacademy.org/math/statistics-probability/summarizing-quantitative-data/variance-standard-deviation-population/a/calculating-standard-deviation-step-by-step#:~:text=Step%201%3A%20Find%20the%20mean,the%20number%20of%20data%20points.
+    standardDeviation Float?
+    lowerControlLimit Float?
+    upperControlLimit Float?
+    isAnomaly         Boolean?
+    date              DateTime
+    // Sample size is the number of data points used to calculate the average
+    sampleSize        Int?
+    // value is the current value of the resource
+    // the value will be null if the resource does not enough data to calculate the average (not enough the sample)
+    average           Float?
+    averageInUsd      Float?
+    // forecast is the predicted value of the resource
+    // forecast is only available for some resources
+    // the forecast will be null if the resource does not have a forecast
+    forecast          Float?
+    forecastInUsd     Float?
+    currencyUnit      String?
+    createdAt         DateTime           @default(now())
+    updatedAt         DateTime           @updatedAt
+
+    provider CloudProvider?
+
+    // will add unique back later after migrate all data have provider
+    // @@unique([productId, date,provider], name: "UQ_CostDailyProduct_ProductId_Datetime")
+    @@map("cost_daily_by_product")
+}
+
+model CostDailyByRegion {
+    id           Int      @id @unique @default(autoincrement())
+    regionName   String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    startDate    DateTime
+    endDate      DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, regionName, startDate], name: "UQ_CostDaily_JobId_RegionName_StartDate")
+    @@map("cost_daily_by_region")
+}
+
+model CostDailyByZone {
+    id           Int      @id @unique @default(autoincrement())
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    zoneId       String
+    startDate    DateTime
+    endDate      DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, zoneId, startDate], name: "UQ_CostDaily_JobId_ZoneId_StartDate")
+    @@map("cost_daily_by_zone")
+}
+
+model CostDailyByDepartment {
+    id           Int      @id @unique @default(autoincrement())
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    department   String
+    startDate    DateTime
+    endDate      DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, department, startDate], name: "UQ_CostDaily_JobId_Department_StartDate")
+    @@map("cost_daily_by_department")
+}
+
+model CostDailyByResourceType {
+    id               Int      @id @unique @default(autoincrement())
+    jobInfoId        Int
+    jobInfo          JobInfo  @relation(fields: [jobInfoId], references: [id])
+    resourceTypeName String
+    startDate        DateTime
+    endDate          DateTime
+    amount           Float
+    amountInUsd      Float?
+    currencyUnit     String?
+    createdAt        DateTime @default(now())
+    updatedAt        DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, resourceTypeName, startDate], name: "UQ_CostDaily_JobId_ResourceTypeName_StartDate")
+    @@map("cost_daily_by_resource_type")
+}
+
+model CostDailyUsageType {
+    id            Int      @id @unique @default(autoincrement())
+    integrationId Int
+    date          DateTime
+    usageType     String
+    amount        Float
+    amountInUsd   Float
+    currencyUnit  String
+    group         String?
+
+    createdAt   DateTime    @default(now())
+    updatedAt   DateTime    @updatedAt
+    integration Integration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+
+    @@unique([integrationId, date, usageType])
+    @@map("cost_daily_usage_type")
+}
+
+model CostWeekly {
+    id           Int      @id @unique @default(autoincrement())
+    cloudId      String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    weekOfYear   Int
+    year         Int
+    startDate    DateTime
+    endDate      DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, cloudId, startDate], name: "UQ_CostWeekly_JobId_CloudId_StartDate")
+    @@map("cost_weekly")
+}
+
+model CostWeeklyByRegion {
+    id           Int      @id @unique @default(autoincrement())
+    regionName   String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    weekOfYear   Int
+    year         Int
+    startDate    DateTime
+    endDate      DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, regionName, startDate], name: "UQ_CostWeekly_JobId_RegionName_StartDate")
+    @@map("cost_weekly_by_region")
+}
+
+model CostWeeklyByZone {
+    id           Int      @id @unique @default(autoincrement())
+    zoneId       String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    weekOfYear   Int
+    year         Int
+    startDate    DateTime
+    endDate      DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, zoneId, startDate], name: "UQ_CostWeekly_JobId_ZoneId_StartDate")
+    @@map("cost_weekly_by_zone")
+}
+
+model CostWeeklyByDepartment {
+    id           Int      @id @unique @default(autoincrement())
+    department   String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    weekOfYear   Int
+    year         Int
+    startDate    DateTime
+    endDate      DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, department, startDate], name: "UQ_CostWeekly_JobId_Department_StartDate")
+    @@map("cost_weekly_by_department")
+}
+
+model CostWeeklyByResourceType {
+    id               Int      @id @unique @default(autoincrement())
+    resourceTypeName String
+    jobInfoId        Int
+    jobInfo          JobInfo  @relation(fields: [jobInfoId], references: [id])
+    weekOfYear       Int
+    year             Int
+    startDate        DateTime
+    endDate          DateTime
+    amount           Float
+    amountInUsd      Float?
+    currencyUnit     String?
+    createdAt        DateTime @default(now())
+    updatedAt        DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, resourceTypeName, startDate], name: "UQ_CostWeekly_JobId_ResourceTypeName_StartDate")
+    @@map("cost_weekly_by_resource_type")
+}
+
+model CostQuarterly {
+    id            Int      @id @unique @default(autoincrement())
+    cloudId       String
+    jobInfoId     Int
+    jobInfo       JobInfo  @relation(fields: [jobInfoId], references: [id])
+    quarterOfYear Int
+    year          Int
+    startDate     DateTime
+    endDate       DateTime
+    amount        Float
+    amountInUsd   Float?
+    currencyUnit  String?
+    createdAt     DateTime @default(now())
+    updatedAt     DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, cloudId, startDate], name: "UQ_CostQuarterly_JobId_CloudId_StartDate")
+    @@map("cost_quarterly")
+}
+
+model CostMonthly {
+    id           Int      @id @unique @default(autoincrement())
+    cloudId      String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    date         DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, cloudId, date], name: "UQ_CostMonthly_JobId_CloudId_Date")
+    @@map("cost_monthly")
+}
+
+model CostBilling {
+    id           Int      @id @unique @default(autoincrement())
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    billingCycle String
+    date         DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    credit       Float?   @default(0)
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique([jobInfoId, date], name: "UQ_CostBilling_JobId_Date")
+    @@map("cost_billing")
+}
+
+model CostMonthlyByRegion {
+    id           Int      @id @unique @default(autoincrement())
+    regionName   String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    date         DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, regionName, date], name: "UQ_CostMonthly_JobId_RegionName_Date")
+    @@map("cost_monthly_by_region")
+}
+
+model CostMonthlyByZone {
+    id           Int      @id @unique @default(autoincrement())
+    zoneId       String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    date         DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, zoneId, date], name: "UQ_CostMonthly_JobId_ZoneId_Date")
+    @@map("cost_monthly_by_zone")
+}
+
+model CostMonthlyByDepartment {
+    id           Int      @id @unique @default(autoincrement())
+    department   String
+    jobInfoId    Int
+    jobInfo      JobInfo  @relation(fields: [jobInfoId], references: [id])
+    date         DateTime
+    amount       Float
+    amountInUsd  Float?
+    currencyUnit String?
+    createdAt    DateTime @default(now())
+    updatedAt    DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, department, date], name: "UQ_CostMonthly_JobId_Department_Date")
+    @@map("cost_monthly_by_department")
+}
+
+model CostMonthlyByIntegration {
+    id              Int      @id @unique @default(autoincrement())
+    integrationId   Int
+    integrationName String
+    provider        String
+    jobInfoId       Int
+    jobInfo         JobInfo  @relation(fields: [jobInfoId], references: [id])
+    date            DateTime
+    amount          Float
+    amountInUsd     Float?
+    currencyUnit    String?
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, integrationId, date], name: "UQ_CostMonthly_JobId_IntegrationId_Date")
+    @@map("cost_monthly_by_integration")
+}
+
+model CostMonthlyByResourceType {
+    id               Int      @id @unique @default(autoincrement())
+    resourceTypeName String
+    jobInfoId        Int
+    jobInfo          JobInfo  @relation(fields: [jobInfoId], references: [id])
+    date             DateTime
+    amount           Float
+    amountInUsd      Float?
+    currencyUnit     String?
+    createdAt        DateTime @default(now())
+    updatedAt        DateTime @updatedAt
+
+    @@unique(fields: [jobInfoId, resourceTypeName, date], name: "UQ_CostMonthly_JobId_ResourceTypeName_Date")
+    @@map("cost_monthly_by_resource_type")
+}
+
+model RegionMapping {
+    id                     Int                      @id @unique @default(autoincrement())
+    name                   String
+    regionId               String                   @unique
+    city                   String
+    country                String
+    provider               CloudProvider
+    variant                Json?
+    resourceData           ResourceData[]
+    createdAt              DateTime                 @default(now())
+    updatedAt              DateTime                 @updatedAt
+    isDeleted              Boolean                  @default(false)
+    Recommendation         Recommendation[]
+    SnapshotRecommendation SnapshotRecommendation[]
+    AwsServicesReport      AwsServicesReport[]
+    AwsResourceTag         AwsResourceTag[]
+
+    @@unique(fields: [regionId, provider], name: "UQ_RegionMapping_RegionId_Provider")
+    @@map("region_mapping")
+}
+
+model Tag {
+    id                                 Int                               @id @unique @default(autoincrement())
+    orgId                              Int
+    pullFromIntegrationId              Int?
+    pullFromIntegration                Integration?                      @relation(fields: [pullFromIntegrationId], references: [id])
+    provider                           CloudProvider?
+    type                               TagType
+    key                                String
+    value                              String
+    createdAt                          DateTime                          @default(now())
+    updatedAt                          DateTime                          @updatedAt
+    isDeleted                          Boolean                           @default(false)
+    tagMapping                         TagMapping[]
+    labelMapping                       LabelMapping[]
+    organizationTagConditionId         Int?
+    OrganizationTagCondition           OrganizationTagCondition?         @relation(fields: [organizationTagConditionId], references: [id])
+    SnapshotTagMapping                 SnapshotTagMapping[]
+    SnapshotOrganizationTagCondition   SnapshotOrganizationTagCondition? @relation(fields: [snapshotOrganizationTagConditionId], references: [id])
+    snapshotOrganizationTagConditionId Int?
+    accountTagMapping                  AccountTagMapping[]
+    AwsCostByServices                  AwsCostByServices[]
+    AwsCloudWatchReport                AwsCloudWatchReport[]
+    AwsResourceTag                     AwsResourceTag[]
+
+    @@unique([orgId, provider, type, key, value], name: "UQ_Tag_OrgId_Provider_Type_Key_Value")
+    @@map("tag")
+}
+
+model TagMapping {
+    id             Int          @id @unique @default(autoincrement())
+    resourceDataId Int
+    resourceData   ResourceData @relation(fields: [resourceDataId], references: [id])
+    tagId          Int
+    tag            Tag          @relation(fields: [tagId], references: [id])
+    createdAt      DateTime     @default(now())
+    updatedAt      DateTime     @updatedAt
+
+    @@unique([resourceDataId, tagId])
+    @@map("tag_mapping")
+}
+
+model SnapshotTagMapping {
+    id             Int          @id @unique @default(autoincrement())
+    resourceDataId Int
+    resourceData   ResourceData @relation(fields: [resourceDataId], references: [id])
+    tagId          Int
+    tag            Tag          @relation(fields: [tagId], references: [id])
+    date           DateTime     @default(now())
+    createdAt      DateTime     @default(now())
+    updatedAt      DateTime     @updatedAt
+
+    @@unique([resourceDataId, tagId, date])
+    @@map("snapshot_tag_mapping")
+}
+
+model SnapshotResource {
+    id               Int               @id @unique @default(autoincrement())
+    orgId            Int
+    date             DateTime
+    resourceDataId   Int
+    resourceData     ResourceData      @relation(fields: [resourceDataId], references: [id])
+    cloudId          String
+    name             String?
+    dailyCost        Float
+    // ? "costDiff" is the delta of "today's cost" and "yesterday's cost"
+    costDiff         Float
+    accruedCost      Float?
+    costUnit         String            @default("USD")
+    integrationId    Int
+    integration      Integration       @relation(fields: [integrationId], references: [id])
+    resourceType     String
+    resourceTypeName String?
+    resourceState    ResourceDataState
+    zoneId           String?
+    regionId         String?
+    createdAt        DateTime          @default(now())
+    updatedAt        DateTime          @updatedAt
+
+    @@unique([orgId, date, resourceDataId])
+    @@map("snapshot_resource")
+}
+
+model LabelMapping {
+    id                               Int                             @id @unique @default(autoincrement())
+    tagId                            Int
+    containerPodId                   Int?
+    containerPod                     ContainerPod?                   @relation(fields: [containerPodId], references: [id])
+    containerNamespaceId             Int?
+    containerNamespace               ContainerNamespace?             @relation(fields: [containerNamespaceId], references: [id])
+    tag                              Tag                             @relation(fields: [tagId], references: [id])
+    createdAt                        DateTime                        @default(now())
+    updatedAt                        DateTime                        @updatedAt
+    containerPersistentVolume        ContainerPersistentVolume?      @relation(fields: [containerPersistentVolumeId], references: [id])
+    containerPersistentVolumeId      Int?
+    containerPersistentVolumeClaim   ContainerPersistentVolumeClaim? @relation(fields: [containerPersistentVolumeClaimId], references: [id])
+    containerPersistentVolumeClaimId Int?
+
+    @@unique([tagId, containerPodId, containerNamespaceId])
+    @@map("label_mapping")
+}
+
+model CommonServicePodMapping {
+    id                Int          @id @unique @default(autoincrement())
+    podId             Int
+    pod               ContainerPod @relation(fields: [podId], references: [id])
+    orgId             Int
+    commonServiceId   Int
+    commonServiceName String
+    createdAt         DateTime     @default(now())
+    updatedAt         DateTime     @updatedAt
+    isDeleted         Boolean      @default(false)
+
+    @@map("common_service_pod_mapping")
+}
+
+model CommonServiceNamespaceMapping {
+    id                Int                @id @unique @default(autoincrement())
+    namespaceId       Int
+    namespace         ContainerNamespace @relation(fields: [namespaceId], references: [id])
+    orgId             Int
+    commonServiceId   Int
+    commonServiceName String
+    createdAt         DateTime           @default(now())
+    updatedAt         DateTime           @updatedAt
+    isDeleted         Boolean            @default(false)
+
+    @@map("common_service_namespace_mapping")
+}
+
+model CommonServiceMapping {
+    id                Int          @id @unique @default(autoincrement())
+    resourceDataId    Int
+    orgId             Int
+    resourceData      ResourceData @relation(fields: [resourceDataId], references: [id])
+    commonServiceId   Int
+    commonServiceName String
+    createdBy         Int?
+    updatedBy         Int?
+    createdAt         DateTime     @default(now())
+    updatedAt         DateTime     @updatedAt
+    isDeleted         Boolean      @default(false)
+
+    @@unique([resourceDataId, commonServiceId])
+    @@map("common_service_mapping")
+}
+
+model ProductMapping {
+    id              Int              @id @unique @default(autoincrement())
+    resourceDataId  Int
+    perspectiveType PerspectiveType? @default(PRODUCT)
+    orgId           Int
+    resourceData    ResourceData     @relation(fields: [resourceDataId], references: [id])
+    productId       Int
+    productName     String
+    assetType       ProductAssetType
+    percentValue    Float
+    createdBy       Int?
+    updatedBy       Int?
+    createdAt       DateTime         @default(now())
+    updatedAt       DateTime         @updatedAt
+    isDeleted       Boolean          @default(false)
+
+    @@unique([resourceDataId, productId])
+    @@map("product_mapping")
+}
+
+model SnapshotProductMapping {
+    id             Int          @id @unique @default(autoincrement())
+    productId      Int
+    productName    String
+    resourceDataId Int
+    resourceData   ResourceData @relation(fields: [resourceDataId], references: [id])
+    percentValue   Float
+    date           DateTime
+    createdAt      DateTime     @default(now())
+    isDeleted      Boolean      @default(false)
+
+    @@unique([productId, resourceDataId, date])
+    @@map("snapshot_product_mapping")
+}
+
+model ProductNamespaceMapping {
+    id              Int                @id @unique @default(autoincrement())
+    namespaceId     Int
+    perspectiveType PerspectiveType?   @default(PRODUCT)
+    orgId           Int
+    namespace       ContainerNamespace @relation(fields: [namespaceId], references: [id])
+    productId       Int
+    assetType       ProductAssetType
+    percentValue    Float
+    createdAt       DateTime           @default(now())
+    updatedAt       DateTime           @updatedAt
+    createdBy       Int?
+    updatedBy       Int?
+    isDeleted       Boolean            @default(false)
+
+    @@unique([namespaceId, productId])
+    @@map("product_namespace_mapping")
+}
+
+model SnapshotProductNamespaceMapping {
+    id           Int                @id @unique @default(autoincrement())
+    namespaceId  Int
+    namespace    ContainerNamespace @relation(fields: [namespaceId], references: [id])
+    productId    Int
+    percentValue Float
+    date         DateTime
+    createdAt    DateTime           @default(now())
+    isDeleted    Boolean            @default(false)
+
+    @@unique([productId, namespaceId, date])
+    @@map("snapshot_product_namespace_mapping")
+}
+
+model ProductPodMapping {
+    id              Int              @id @unique @default(autoincrement())
+    podId           Int
+    perspectiveType PerspectiveType? @default(PRODUCT)
+    orgId           Int
+    pod             ContainerPod     @relation(fields: [podId], references: [id])
+    productId       Int
+    assetType       ProductAssetType
+    percentValue    Float
+    createdAt       DateTime         @default(now())
+    updatedAt       DateTime         @updatedAt
+    createdBy       Int?
+    updatedBy       Int?
+    isDeleted       Boolean          @default(false)
+
+    @@unique([podId, productId])
+    @@map("product_pod_mapping")
+}
+
+model SnapshotProductPodMapping {
+    id           Int          @id @unique @default(autoincrement())
+    podId        Int
+    pod          ContainerPod @relation(fields: [podId], references: [id])
+    productId    Int
+    percentValue Float
+    date         DateTime
+    createdAt    DateTime     @default(now())
+    isDeleted    Boolean      @default(false)
+
+    @@unique([productId, podId, date])
+    @@map("snapshot_product_pod_mapping")
+}
+
+model ProductCommonServiceMapping {
+    id                                  Int                                   @id @unique @default(autoincrement())
+    commonServiceId                     Int
+    orgId                               Int
+    productId                           Int
+    perspectiveType                     PerspectiveType?                      @default(PRODUCT)
+    percentValue                        Float
+    createdAt                           DateTime                              @default(now())
+    updatedAt                           DateTime                              @updatedAt
+    createdBy                           Int?
+    updatedBy                           Int?
+    isDeleted                           Boolean                               @default(false)
+    type                                CommonServiceAllocationMode?
+    SnapshotProductCommonServiceMapping SnapshotProductCommonServiceMapping[]
+
+    @@unique([commonServiceId, productId])
+    @@map("product_common_service_mapping")
+}
+
+model SnapshotProductCommonServiceMapping {
+    id           Int                         @id @unique @default(autoincrement())
+    mappingId    Int
+    mapping      ProductCommonServiceMapping @relation(fields: [mappingId], references: [id], onDelete: Cascade)
+    percentValue Float
+    date         DateTime
+    createdAt    DateTime                    @default(now())
+    updatedAt    DateTime?                   @updatedAt
+    isDeleted    Boolean                     @default(false)
+
+    @@unique([mappingId, date])
+    @@map("snapshot_product_common_service_mapping")
+}
+
+model Recommendation {
+    id                        Int                       @id @unique @default(autoincrement())
+    title                     String?
+    description               String?
+    provider                  CloudProvider
+    resourceDataId            Int?
+    resourceData              ResourceData?             @relation(fields: [resourceDataId], references: [id])
+    regionId                  String?
+    region                    RegionMapping?            @relation(fields: [regionId], references: [regionId])
+    recommendationCloudId     String
+    priority                  RecommendationPriority?
+    potentialSaving           Float?
+    currentCost               Float?
+    currencyUnit              String?                   @default("USD")
+    cloudState                CloudRecommendationState?
+    state                     RecommendationState
+    errorState                RecommendationState?
+    location                  String?
+    action                    String?
+    category                  String?
+    reason                    String?
+    durationInSecond          Int?
+    lastRefreshTime           DateTime?
+    displayResourceConsoleUrl String?
+    resourceConsoleUrl        String?
+    type                      RecommendationType        @default(ASSET)
+    variant                   Json?
+    subType                   String?
+    isCustom                  Boolean                   @default(false)
+    isDeleted                 Boolean                   @default(false)
+    createdAt                 DateTime                  @default(now())
+    updatedAt                 DateTime                  @updatedAt
+    jobInfoId                 Int?
+    jobInfo                   JobInfo?                  @relation(fields: [jobInfoId], references: [id])
+    recommenderInsight        RecommenderInsight[]
+    thresholdResult           ThresholdResult[]
+
+    @@map("recommendation")
+}
+
+model RecommenderInsight {
+    id                        Int                     @id @unique @default(autoincrement())
+    name                      String?
+    description               String?
+    category                  String?
+    state                     String?
+    insightSubtype            String?
+    severity                  String?
+    location                  String?
+    variant                   Json?
+    recommenderInsightCloudId String
+    resourceDataId            Int?
+    resourceData              ResourceData?           @relation(fields: [resourceDataId], references: [id])
+    recommendation            Recommendation[]
+    isDeleted                 Boolean                 @default(false)
+    createdAt                 DateTime                @default(now())
+    updatedAt                 DateTime                @updatedAt
+    jobInfoId                 Int
+    jobInfo                   JobInfo                 @relation(fields: [jobInfoId], references: [id])
+    SnapshotRecommendation    SnapshotRecommendation? @relation(fields: [snapshotRecommendationId], references: [id])
+    snapshotRecommendationId  Int?
+
+    @@map("recommender_insight")
+}
+
+model RecommendationApiKey {
+    id     Int    @id @unique @default(autoincrement())
+    orgId  Int    @unique
+    apiKey String
+
+    @@map("recommendation_apikey")
+}
+
+model ResourceMetricsHourly {
+    id         Int                        @id @unique @default(autoincrement())
+    label      String?
+    type       PerformanceMetricsTypeEnum
+    cloudId    String
+    datetime   DateTime
+    avgValue   Float?
+    minValue   Float?
+    maxValue   Float?
+    totalValue Float?
+    unit       String
+    isDeleted  Boolean                    @default(false)
+    createdAt  DateTime                   @default(now())
+    updatedAt  DateTime                   @updatedAt
+    regionId   String?
+    jobInfoId  Int
+    jobInfo    JobInfo                    @relation(fields: [jobInfoId], references: [id])
+
+    @@unique(fields: [jobInfoId, cloudId, type, datetime], name: "UQ_JobInfoId_CloudId_Type_Datetime")
+    @@index(fields: [jobInfoId, cloudId, type, datetime, isDeleted], name: "IDX_JobInfoId_CloudId_Type_Datetime_IsDeleted")
+    @@map("resource_metrics_hourly")
+}
+
+model ResourceMetricsDaily {
+    id         Int                        @id @unique @default(autoincrement())
+    label      String?
+    type       PerformanceMetricsTypeEnum
+    cloudId    String
+    datetime   DateTime
+    avgValue   Float?
+    minValue   Float?
+    maxValue   Float?
+    totalValue Float?
+    unit       String
+    isDeleted  Boolean                    @default(false)
+    createdAt  DateTime                   @default(now())
+    updatedAt  DateTime                   @updatedAt
+    ingestedAt DateTime?
+    regionId   String?
+    jobInfoId  Int
+    jobInfo    JobInfo                    @relation(fields: [jobInfoId], references: [id])
+
+    @@unique(fields: [jobInfoId, cloudId, type, datetime], name: "UQ_JobInfoId_CloudId_Type_Datetime")
+    @@map("resource_metrics_daily")
+}
+
+model ResourceMetricsWeekly {
+    id         Int                        @id @unique @default(autoincrement())
+    label      String?
+    type       PerformanceMetricsTypeEnum
+    cloudId    String
+    datetime   DateTime
+    avgValue   Float?
+    minValue   Float?
+    maxValue   Float?
+    totalValue Float?
+    unit       String
+    isDeleted  Boolean                    @default(false)
+    createdAt  DateTime                   @default(now())
+    updatedAt  DateTime                   @updatedAt
+    regionId   String?
+    jobInfoId  Int
+    jobInfo    JobInfo                    @relation(fields: [jobInfoId], references: [id])
+
+    @@unique(fields: [jobInfoId, cloudId, type, datetime], name: "UQ_JobInfoId_CloudId_Type_Datetime")
+    @@map("resource_metrics_weekly")
+}
+
+model ResourceMetricsMonthly {
+    id         Int                        @id @unique @default(autoincrement())
+    label      String?
+    type       PerformanceMetricsTypeEnum
+    cloudId    String
+    datetime   DateTime
+    avgValue   Float?
+    minValue   Float?
+    maxValue   Float?
+    totalValue Float?
+    unit       String
+    isDeleted  Boolean                    @default(false)
+    createdAt  DateTime                   @default(now())
+    updatedAt  DateTime                   @updatedAt
+    regionId   String?
+    jobInfoId  Int
+    jobInfo    JobInfo                    @relation(fields: [jobInfoId], references: [id])
+
+    @@unique(fields: [jobInfoId, cloudId, type, datetime], name: "UQ_JobInfoId_CloudId_Type_Datetime")
+    @@map("resource_metrics_monthly")
+}
+
+model StatisticDaily {
+    id                    Int                 @id @unique @default(autoincrement())
+    date                  DateTime
+    type                  StatisticalTypeEnum
+    provider              CloudProvider
+    value                 Float
+    unit                  String?
+    jobInfoId             Int?
+    integrationId         Int?
+    resourceDrilldownType String?             @default("NONE")
+    isDeleted             Boolean             @default(false)
+    createdAt             DateTime            @default(now())
+    updatedAt             DateTime            @updatedAt
+    integration           Integration?        @relation(fields: [integrationId], references: [id])
+
+    @@unique(fields: [integrationId, date, type, resourceDrilldownType], name: "UQ_integrationId_date_type_drilldown")
+    @@map("statistic_daily")
+}
+
+model UtilizationChart {
+    id             Int                        @id @unique @default(autoincrement())
+    provider       CloudProvider
+    resourceTypeId Int
+    resourceType   ResourceType               @relation(fields: [resourceTypeId], references: [id])
+    chart          PerformanceMetricsTypeEnum
+    status         Boolean                    @default(true)
+    sort           Int                        @default(0)
+    createdAt      DateTime                   @default(now())
+    updatedAt      DateTime                   @updatedAt
+
+    @@unique(fields: [provider, resourceTypeId, chart], name: "UQ_provider_resourceTypeId_chart")
+    @@map("utilization_chart")
+}
+
+model ThresholdCategory {
+    id                     Int                      @id @unique @default(autoincrement())
+    type                   String                   @unique
+    period                 Int
+    status                 Boolean                  @default(true)
+    createdAt              DateTime                 @default(now())
+    updatedAt              DateTime                 @updatedAt
+    thresholdMapping       ThresholdMapping[]
+    thresholdResource      ThresholdResource[]
+    thresholdSettingTenant ThresholdSettingTenant[]
+    thresholdResult        ThresholdResult[]
+
+    @@map("threshold_category")
+}
+
+model ThresholdMapping {
+    id                  Int               @id @unique @default(autoincrement())
+    resourceTypeId      Int
+    resourceType        ResourceType      @relation(fields: [resourceTypeId], references: [id])
+    thresholdCategoryId Int
+    thresholdCategory   ThresholdCategory @relation(fields: [thresholdCategoryId], references: [id])
+
+    @@unique([thresholdCategoryId, resourceTypeId], name: "UQ_thresholdCategoryId_resourceTypeId")
+    @@map("threshold_mapping")
+}
+
+model ThresholdResource {
+    id                     Int                      @id @unique @default(autoincrement())
+    thresholdCategoryId    Int
+    thresholdCategory      ThresholdCategory        @relation(fields: [thresholdCategoryId], references: [id])
+    type                   String                   @unique
+    position               Int                      @default(0)
+    status                 Boolean                  @default(true)
+    createdAt              DateTime                 @default(now())
+    updatedAt              DateTime                 @updatedAt
+    thresholdSettingTenant ThresholdSettingTenant[]
+    thresholdObservation   ThresholdObservation[]
+
+    @@unique([thresholdCategoryId, type], name: "UQ_thresholdCategoryId_thresholdResourceType")
+    @@map("threshold_resource")
+}
+
+model ThresholdSettingTenant {
+    id                  Int               @id @unique @default(autoincrement())
+    orgId               Int
+    thresholdCategoryId Int
+    thresholdCategory   ThresholdCategory @relation(fields: [thresholdCategoryId], references: [id])
+    thresholdResourceId Int
+    thresholdResource   ThresholdResource @relation(fields: [thresholdResourceId], references: [id])
+    status              Boolean           @default(true)
+    value               Float
+    unit                String
+    type                ThresholdType
+    display             Boolean           @default(true)
+    rangeMin            Float?            @default(0)
+    rangeMax            Float?            @default(0)
+    updatedBy           Int?
+    createdAt           DateTime          @default(now())
+    updatedAt           DateTime          @updatedAt
+
+    @@unique([orgId, thresholdCategoryId, thresholdResourceId])
+    @@map("threshold_setting_tenant")
+}
+
+model ThresholdSettingTenantTag {
+    id        Int           @id @unique @default(autoincrement())
+    orgId     Int
+    value     String
+    type      ThresholdType
+    createdAt DateTime      @default(now())
+
+    @@unique([orgId, type, value], name: "UQ_ThresholdSettingTenantTag_OrgId_Type_Value")
+    @@map("threshold_setting_tenant_tag")
+}
+
+model ThresholdObservation {
+    id                  Int               @id @unique @default(autoincrement())
+    value               Float
+    unit                String
+    thresholdResourceId Int
+    thresholdResource   ThresholdResource @relation(fields: [thresholdResourceId], references: [id])
+    resourceDataId      Int
+    resourceData        ResourceData      @relation(fields: [resourceDataId], references: [id])
+    datetime            DateTime
+
+    @@unique([thresholdResourceId, resourceDataId, datetime])
+    @@map("threshold_observation")
+}
+
+model ThresholdResult {
+    id                       Int                     @id @unique @default(autoincrement())
+    recommendationId         Int
+    recommendation           Recommendation          @relation(fields: [recommendationId], references: [id])
+    resourceDataId           Int
+    resourceData             ResourceData            @relation(fields: [resourceDataId], references: [id])
+    thresholdCategoryId      Int
+    thresholdCategory        ThresholdCategory       @relation(fields: [thresholdCategoryId], references: [id])
+    datetime                 DateTime
+    startTime                DateTime?
+    endTime                  DateTime?
+    SnapshotRecommendation   SnapshotRecommendation? @relation(fields: [snapshotRecommendationId], references: [id])
+    snapshotRecommendationId Int?
+
+    @@unique([recommendationId, datetime])
+    @@map("threshold_result")
+}
+
+model ResourceStateObservation {
+    id             Int          @id @unique @default(autoincrement())
+    resourceDataId Int
+    resourceData   ResourceData @relation(fields: [resourceDataId], references: [id])
+    datetime       DateTime     @default(now())
+    fromState      String
+    toState        String
+
+    @@map("resource_state_observation")
+}
+
+model ResourceDrilldown {
+    id                                Int                                 @id @unique @default(autoincrement())
+    // Resource Drill-down ID
+    parentId                          Int?                                @default(0)
+    // drill-down level name
+    name                              String
+    // drill-down level type
+    type                              String                              @unique
+    // managed display position for Frontend side
+    position                          Int                                 @default(0)
+    ResourceDrilldownMapping          ResourceDrilldownMapping[]
+    CostDailyByProductDrilldown       CostDailyByProductDrilldown[]
+    CostDailyByCommonServiceDrilldown CostDailyByCommonServiceDrilldown[]
+
+    @@map("resource_drilldown")
+}
+
+model ResourceDrilldownMapping {
+    id                  Int               @id @unique @default(autoincrement())
+    resourceDrilldownId Int
+    resourceDrilldown   ResourceDrilldown @relation(fields: [resourceDrilldownId], references: [id])
+    resourceTypeId      Int
+    resourceType        ResourceType      @relation(fields: [resourceTypeId], references: [id])
+
+    @@unique([resourceDrilldownId, resourceTypeId])
+    @@map("resource_drilldown_mapping")
+}
+
+model OrganizationTagCondition {
+    id          Int       @id @unique @default(autoincrement())
+    orgId       Int
+    name        String
+    description String?
+    condition   Condition
+    Tag         Tag[]
+
+    @@unique([orgId, name])
+    @@map("organization_tag_condition")
+}
+
+model SnapshotOrganizationTagCondition {
+    id        Int       @id @unique @default(autoincrement())
+    orgId     Int
+    name      String // Don't know why to have this one as required
+    condition Condition
+    date      DateTime  @default(dbgenerated("date_trunc('milliseconds'::text, (CURRENT_DATE)::timestamp without time zone)")) // default value is start of date
+    Tag       Tag[]
+
+    @@unique([orgId, name, date])
+    @@map("snapshot_organization_tag_condition")
+}
+
+model CostPredictionDaily {
+    id             Int            @id @unique @default(autoincrement())
+    resourceDataId Int
+    resourceData   ResourceData   @relation(fields: [resourceDataId], references: [id])
+    date           DateTime
+    amountInUsd    Float?
+    type           PredictionType @default(UNKNOWN)
+    rmse           Float?
+    createdAt      DateTime       @default(now())
+    updatedAt      DateTime       @updatedAt
+
+    @@unique([resourceDataId, date], name: "UQ_costPredictionDaily_resourceDataId_date")
+    @@map("cost_prediction_daily")
+}
+
+model CostDailyByCommonService {
+    id                Int                @id @unique @default(autoincrement())
+    orgId             Int
+    commonServiceId   Int
+    actualCost        Float?
+    actualCostInUsd   Float?
+    onDemandCostInUsd Float?
+    potentialSaving   Float?
+    health            PerspectiveHealth?
+    computeCost       Float?             @default(0)
+    storageCost       Float?             @default(0)
+    networkCost       Float?             @default(0)
+    paasCost          Float?             @default(0)
+    restCost          Float?             @default(0)
+    date              DateTime
+    currencyUnit      CurrencyUnit?
+    standardDeviation Float?
+    lowerControlLimit Float?
+    upperControlLimit Float?
+    isAnomaly         Boolean            @default(false)
+    // Sample size is the number of data points used to calculate the average
+    sampleSize        Int?
+    // value is the current value of the resource
+    // the value will be null if the resource does not enough data to calculate the average (not enough the sample)
+    averageInUsd      Float?
+    createdAt         DateTime           @default(now())
+    updatedAt         DateTime           @updatedAt
+
+    provider CloudProvider?
+
+    @@unique([commonServiceId, date], name: "UQ_CostDailyCommonService_CommonServiceId_Datetime")
+    @@map("cost_daily_by_common_service")
+}
+
+model SnapshotCommonService {
+    id                Int          @id @unique @default(autoincrement())
+    date              DateTime
+    commonServiceId   Int
+    commonServiceName String
+    resourceDataId    Int
+    resourceData      ResourceData @relation(fields: [resourceDataId], references: [id])
+    orgId             Int
+    isDeleted         Boolean      @default(false)
+    createdAt         DateTime     @default(now())
+    updatedAt         DateTime     @updatedAt
+
+    @@unique([resourceDataId, commonServiceId, date])
+    @@map("snapshot_common_service")
+}
+
+model SnapshotCommonServiceNamespace {
+    id                Int                @id @unique @default(autoincrement())
+    date              DateTime
+    commonServiceId   Int
+    commonServiceName String
+    namespaceId       Int
+    namespace         ContainerNamespace @relation(fields: [namespaceId], references: [id])
+    orgId             Int
+    isDeleted         Boolean            @default(false)
+    createdAt         DateTime           @default(now())
+    updatedAt         DateTime           @updatedAt
+
+    @@unique([namespaceId, commonServiceId, date])
+    @@map("snapshot_common_service_namespace")
+}
+
+model SnapshotCommonServicePod {
+    id                Int          @id @unique @default(autoincrement())
+    date              DateTime
+    commonServiceId   Int
+    commonServiceName String
+    podId             Int
+    pod               ContainerPod @relation(fields: [podId], references: [id])
+    orgId             Int
+    isDeleted         Boolean      @default(false)
+    createdAt         DateTime     @default(now())
+    updatedAt         DateTime     @updatedAt
+
+    @@unique([podId, commonServiceId, date])
+    @@map("snapshot_common_service_pod")
+}
+
+enum PerspectiveType {
+    PRODUCT
+    CUSTOMER
+    PROJECT
+    ENVIRONMENT
+    COMMON_SERVICE
+}
+
+model ReportDefinition {
+    id                          Int                           @id @unique @default(autoincrement())
+    orgId                       Int
+    name                        String
+    description                 String?
+    category                    ReportCategoryType
+    granularity                 ReportGranularityType?
+    // Frequency data structure follows Cronicle's event timing object. See https://github.com/jhuckaby/Cronicle/blob/master/docs/APIReference.md#event-timing-object
+    frequency                   Json                          @default("{}")
+    expiryDate                  DateTime?
+    type                        ReportType
+    emails                      String[]
+    createdBy                   Int
+    createdAt                   DateTime                      @default(now())
+    updatedAt                   DateTime                      @updatedAt
+    updatedBy                   Int?
+    isDeleted                   Boolean                       @default(false)
+    lastRun                     DateTime?
+    scheduleJobId               Int?
+    aggregatedBy                String?
+    reportInstances             ReportInstance[]
+    ReportDefinitionScopeFilter ReportDefinitionScopeFilter[]
+
+    @@map("report_definition")
+}
+
+model ReportInstance {
+    id                                      Int                                       @id @unique @default(autoincrement())
+    reportName                              String
+    reportId                                Int
+    report                                  ReportDefinition                          @relation(fields: [reportId], references: [id], onDelete: Cascade)
+    granularity                             ReportGranularityType?
+    aggregatedBy                            String?
+    type                                    ReportType?
+    createdAt                               DateTime                                  @default(now())
+    startDate                               DateTime?
+    endDate                                 DateTime?
+    prevStartDate                           DateTime?
+    prevEndDate                             DateTime?
+    isDeleted                               Boolean                                   @default(false)
+    // computed value
+    resourcesCount                          Int?
+    // computed value
+    resourcesDiff                           Int?
+    // computed value
+    totalCost                               Float
+    // computed value
+    costDiff                                Float
+    reportSnapshotAssets                    ReportSnapshotAsset[]
+    ReportSnapshotPerspectiveEntity         ReportSnapshotPerspectiveEntity[]
+    ReportSnapshotOrganizationalPerspective ReportSnapshotOrganizationalPerspective[]
+    downloadKey                             String?
+    filename                                String?
+
+    @@map("report_instance")
+}
+
+model ReportSnapshotAsset {
+    id                  Int                @id @unique @default(autoincrement())
+    name                String
+    integrationId       Int
+    integration         Integration        @relation(fields: [integrationId], references: [id])
+    resourceDataId      Int?
+    resourceData        ResourceData?      @relation(fields: [resourceDataId], references: [id])
+    region              Json?
+    zone                Json?
+    category            String
+    totalCost           Float
+    costUnit            String             @default("USD")
+    status              ResourceDataState?
+    resourceCreatedTime DateTime?
+    date                DateTime?
+    createdAt           DateTime           @default(now())
+    isDeleted           Boolean            @default(false)
+    reportInstanceId    Int
+    reportInstance      ReportInstance     @relation(fields: [reportInstanceId], references: [id], onDelete: Cascade)
+    perspectiveId       Int?
+    perspectiveName     String?
+    commonServiceId     Int?
+    commonServiceName   String?
+
+    @@map("report_snapshot_asset")
+}
+
+model ReportSnapshotPerspectiveEntity {
+    id               Int            @id @unique @default(autoincrement())
+    perspectiveId    Int?
+    perspectiveName  String
+    orgName          String?
+    orgOwner         String?
+    totalCost        Float
+    costUnit         String         @default("USD")
+    reportInstanceId Int
+    reportInstance   ReportInstance @relation(fields: [reportInstanceId], references: [id], onDelete: Cascade)
+    date             DateTime?
+    createdAt        DateTime       @default(now())
+    isDeleted        Boolean        @default(false)
+
+    @@map("report_snapshot_perspective_entity")
+}
+
+model ReportSnapshotOrganizationalPerspective {
+    id               Int            @id @unique @default(autoincrement())
+    perspectiveId    Int?
+    perspectiveName  String?
+    owner            String?
+    totalCost        Float
+    costUnit         String         @default("USD")
+    reportInstanceId Int
+    reportInstance   ReportInstance @relation(fields: [reportInstanceId], references: [id], onDelete: Cascade)
+    date             DateTime?
+    createdAt        DateTime       @default(now())
+    isDeleted        Boolean        @default(false)
+
+    @@map("report_snapshot_organizational_perspective")
+}
+
+model ReportDefinitionScopeFilter {
+    id        Int                               @id @unique @default(autoincrement())
+    order     Int?
+    type      ReportDefinitionFilterType
+    operator  ReportDefinitionConditionOperator
+    values    Json
+    reportId  Int
+    report    ReportDefinition                  @relation(fields: [reportId], references: [id], onDelete: Cascade)
+    isDeleted Boolean                           @default(false)
+    createdAt DateTime                          @default(now())
+    updatedAt DateTime?                         @updatedAt
+
+    @@map("report_definition_scope_filter")
+}
+
+model SnapshotRecommendation {
+    id                        Int                       @id @unique @default(autoincrement())
+    recommendationId          Int
+    date                      DateTime
+    title                     String?
+    description               String?
+    provider                  CloudProvider
+    resourceDataId            Int?
+    resourceData              ResourceData?             @relation(fields: [resourceDataId], references: [id])
+    regionId                  String?
+    region                    RegionMapping?            @relation(fields: [regionId], references: [regionId])
+    recommendationCloudId     String
+    priority                  RecommendationPriority?
+    potentialSaving           Float?
+    currencyUnit              String?                   @default("USD")
+    cloudState                CloudRecommendationState?
+    state                     RecommendationState
+    errorState                RecommendationState?
+    location                  String?
+    action                    String?
+    category                  String?
+    reason                    String?
+    durationInSecond          Int?
+    lastRefreshTime           DateTime?
+    displayResourceConsoleUrl String?
+    resourceConsoleUrl        String?
+    type                      RecommendationType        @default(ASSET)
+    variant                   Json?
+    subType                   String?
+    isCustom                  Boolean                   @default(false)
+    isDeleted                 Boolean                   @default(false)
+    jobInfoId                 Int
+    jobInfo                   JobInfo                   @relation(fields: [jobInfoId], references: [id])
+    recommenderInsight        RecommenderInsight[]
+    thresholdResult           ThresholdResult[]
+    createdAt                 DateTime                  @default(now())
+    updatedAt                 DateTime                  @updatedAt
+
+    @@unique([date, recommendationId])
+    @@map("snapshot_recommendation")
+}
+
+model ReservationsCoverageDaily {
+    id                      Int      @id @unique @default(autoincrement())
+    integrationId           Int
+    date                    DateTime
+    reservedHours           Float
+    onDemandHours           Float
+    totalRunningHours       Float
+    coverageHoursPercentage Float
+    createdAt               DateTime @default(now())
+    updatedAt               DateTime @updatedAt
+
+    integration Integration @relation(fields: [integrationId], references: [id])
+
+    @@unique([integrationId, date])
+    @@map("reservations_coverage_daily")
+}
+
+model Reservation {
+    id                           Int                            @id @unique @default(autoincrement())
+    reservationId                String
+    subscriptionId               String
+    accountId                    String
+    accountName                  String
+    reservationName              String?
+    serviceName                  String?
+    integrationId                Int
+    integration                  Integration                    @relation(fields: [integrationId], references: [id])
+    startDate                    DateTime
+    endDate                      DateTime
+    numberOfInstances            Int?
+    region                       String?
+    platform                     String?
+    tenancy                      String?
+    paymentType                  String?
+    offeringType                 String?
+    instanceFamily               String?
+    instanceType                 String?
+    cancellationDateTime         DateTime?
+    isDeleted                    Boolean                        @default(false)
+    createdAt                    DateTime                       @default(now())
+    updatedAt                    DateTime                       @updatedAt
+    availabilityZone             String?
+    averageOnDemandHourlyRate    Float?
+    effectiveHourlyRate          Float?
+    hourlyRecurringFee           Float?
+    arn                          String?
+    scope                        String?
+    sizeFlexibility              String?
+    subscriptionStatus           String?
+    totalAssetValue              Float?
+    upfrontFee                   Float? // take this column for purchase price
+    ReservationsUtilizationDaily ReservationsUtilizationDaily[]
+
+    @@unique([integrationId, subscriptionId, reservationId])
+    @@map("reservation")
+}
+
+model ReservationsUtilizationDaily {
+    id                        Int         @id @unique @default(autoincrement())
+    date                      DateTime
+    usedHours                 Float?
+    unusedHours               Float?
+    purchasedHours            Float?
+    purchasedUnits            Float?
+    costForUnusedHours        Float?
+    potentialSavings          Float?
+    percentage                Float?
+    netSavings                Float?
+    status                    String?
+    createdAt                 DateTime    @default(now())
+    updatedAt                 DateTime    @updatedAt
+    reservationId             Int
+    totalActualHours          Float?
+    totalActualUnits          Float?
+    unusedHourUnits           Float?
+    onDemandCostOfRIHoursUsed Float?
+    amortizedUpfrontFee       Float?
+    amortizedRecurringFee     Float?
+    totalAmortizedFee         Float?
+    unusedHoursRICost         Float?
+    realizedSavings           Float?
+    unRealizedSavings         Float?
+    reservation               Reservation @relation(fields: [reservationId], references: [id])
+
+    @@unique([reservationId, date])
+    @@map("reservations_utilization_daily")
+}
+
+model CommonCostAllocation {
+    id Int @id @unique @default(autoincrement())
+
+    commonServiceId Int
+    date            DateTime
+    type            String // Example: CUSTOM, COST_SHARE
+    isApplied       Boolean                             @default(false)
+    perspective     PerspectiveToCommonCostAllocation[]
+
+    createdBy Int?
+    updatedBy Int?
+
+    lastAppliedDate DateTime?
+    createdAt       DateTime  @default(now())
+    updatedAt       DateTime  @updatedAt
+    isDeleted       Boolean   @default(false)
+
+    @@unique([commonServiceId, date])
+    @@map("common_cost_allocation")
+}
+
+model PerspectiveToCommonCostAllocation {
+    id Int @id @unique @default(autoincrement())
+
+    perspectiveId          Int
+    commonCostAllocationId Int
+
+    value       Float
+    unit        String // Example: USD, %
+    amountInUsd Float?
+    type        String? // Example: BY_VALUE, COST_SHARE
+
+    createdBy Int?
+    updatedBy Int?
+
+    createdAt            DateTime             @default(now())
+    updatedAt            DateTime             @updatedAt
+    isDeleted            Boolean              @default(false)
+    CommonCostAllocation CommonCostAllocation @relation(fields: [commonCostAllocationId], references: [id])
+
+    @@unique([commonCostAllocationId, perspectiveId])
+    @@map("perspective_to_common_cost_allocation")
+}
+
+model CreditDiscountByIntegration {
+    id            Int           @id @unique @default(autoincrement())
+    date          DateTime
+    orgId         Int
+    integrationId Int
+    integration   Integration   @relation(fields: [integrationId], references: [id])
+    provider      CloudProvider
+    name          String
+    type          String        @default("CREDIT")
+    amountInUsd   Float?
+    amount        Float?
+    currencyUnit  String?       @default("USD")
+    createdAt     DateTime      @default(now())
+
+    @@unique([date, integrationId, provider, type, name])
+    @@map("credit_discount_by_integration")
+}
+
+model CreditDiscount {
+    id                   Int                    @id @unique @default(autoincrement())
+    date                 DateTime
+    orgId                Int
+    name                 String
+    provider             CloudProvider
+    type                 String                 @default("CREDIT")
+    configType           String                 @default("COST_SHARE") // COST_SHARE, BY_VALUE
+    amountInUsd          Float?
+    CreditDiscountConfig CreditDiscountConfig[]
+
+    @@unique([date, orgId, name, provider, type])
+    @@map("credit_discount")
+}
+
+// Only save Custom type
+model CreditDiscountConfig {
+    id               Int            @id @unique @default(autoincrement())
+    date             DateTime
+    orgId            Int
+    perspectiveId    Int
+    amount           Float?
+    type             String? // COST_SHARE, BY_VALUE
+    unit             String? // PERCENT, AMOUNT
+    amountInUsd      Float?
+    creditDiscountId Int
+    creditDiscount   CreditDiscount @relation(fields: [creditDiscountId], references: [id])
+
+    @@unique([date, orgId, perspectiveId, creditDiscountId])
+    @@map("credit_discount_config")
+}
+
+model LookerReport {
+    id              Int               @id @unique @default(autoincrement())
+    orgId           Int               @unique
+    folderId        String            @unique // Looker folder id
+    isDeleted       Boolean           @default(false)
+    createdAt       DateTime          @default(now())
+    updatedAt       DateTime          @updatedAt
+    LookerDashboard LookerDashboard[]
+
+    @@map("looker_report")
+}
+
+model LookerDashboard {
+    id             Int              @id @unique @default(autoincrement())
+    title          String
+    orgId          Int
+    folderId       String // Looker folder id
+    dashboardId    String           @unique // Looker dashboard id
+    isDeleted      Boolean          @default(false)
+    createdBy      Int?
+    createdAt      DateTime         @default(now())
+    updatedAt      DateTime         @updatedAt
+    lastRunAt      DateTime         @default(now())
+    category       String? // COST, ASSET, UTILIZATION, SAVINGS, COST_ANOMALIES
+    type           String           @default("TEMPLATE") // TEMPLATE, NEW_REPORT
+    isUsedForUI    Boolean?         @default(false) // If true, this dashboard will not display in report list
+    model          String?
+    LookerReport   LookerReport     @relation(fields: [folderId], references: [folderId])
+    LookerSchedule LookerSchedule[]
+
+    @@unique([orgId, folderId, dashboardId])
+    @@map("looker_dashboard")
+}
+
+model LookerSchedule {
+    id              Int              @id @unique @default(autoincrement())
+    dashboardId     String // Looker dashboard id
+    scheduleId      String // Looker schedule id
+    frequency       Json             @default("{}")
+    expiryDate      DateTime?
+    emails          String[]
+    isDeleted       Boolean          @default(false)
+    createdAt       DateTime         @default(now())
+    updatedAt       DateTime         @updatedAt
+    LookerDashboard LookerDashboard? @relation(fields: [dashboardId], references: [dashboardId])
+
+    @@unique([scheduleId, dashboardId])
+    @@map("looker_schedule")
+}
+
+model AwsCostByServices {
+    id            Int         @id @unique @default(autoincrement())
+    integrationId Int
+    integration   Integration @relation(fields: [integrationId], references: [id])
+    date          DateTime
+    orgId         Int
+    service       String
+    cost          Float?
+    unblendedCost Float?
+    tagId         Int
+    tag           Tag         @relation(fields: [tagId], references: [id])
+    createdAt     DateTime    @default(now())
+    updatedAt     DateTime    @updatedAt
+
+    @@unique([date, integrationId, service, tagId])
+    @@map("aws_cost_by_services")
+}
+
+model AwsCloudWatchReport {
+    id            Int         @id @unique @default(autoincrement())
+    integrationId Int
+    integration   Integration @relation(fields: [integrationId], references: [id])
+    orgId         Int
+    logGroupArn   String
+    className     String
+    logName       String
+    tagId         Int
+    tag           Tag         @relation(fields: [tagId], references: [id])
+    longSize      BigInt
+    date          DateTime
+    createdAt     DateTime    @default(now())
+    updatedAt     DateTime    @updatedAt
+
+    @@unique([date, integrationId, logGroupArn, tagId])
+    @@map("aws_cloud_watch_report")
+}
+
+model AwsServicesReport {
+    id                  Int            @id @unique @default(autoincrement())
+    serviceId           String?
+    service             String
+    specific_attributes Json?
+    integrationId       Int
+    integration         Integration    @relation(fields: [integrationId], references: [id])
+    regionId            String?
+    region              RegionMapping? @relation(fields: [regionId], references: [regionId])
+    orgId               Int
+    createdAt           DateTime       @default(now())
+    updatedAt           DateTime       @updatedAt
+
+    @@unique([serviceId, integrationId, orgId])
+    @@map("aws_services_report")
+}
+
+model AwsResourceTag {
+    id            Int            @id @unique @default(autoincrement())
+    resourceId    String
+    service       String
+    regionId      String?
+    region        RegionMapping? @relation(fields: [regionId], references: [regionId])
+    integrationId Int
+    integration   Integration    @relation(fields: [integrationId], references: [id])
+    usageQuantity Float?
+    usageUnit     String?
+    amountInUSD   Float
+    unblendedCost Float?
+    billingEntity String?
+    chargeType    String?
+    orgId         Int
+    date          DateTime
+    createdAt     DateTime       @default(now())
+    updatedAt     DateTime       @default(now())
+    tags          Tag[]
+
+    @@unique([date, integrationId, service, resourceId, billingEntity, chargeType])
+    @@map("aws_resource_tag")
+}
+
+model AwsBillingReport {
+    id               Int         @id @unique @default(autoincrement())
+    integrationId    Int
+    integration      Integration @relation(fields: [integrationId], references: [id])
+    orgId            Int
+    lineItemName     String
+    amortizedCost    Float?
+    blendedCost      Float?
+    netAmortizedCost Float?
+    netUnblendedCost Float?
+    unblendedCost    Float?
+    date             DateTime
+    createdAt        DateTime    @default(now())
+    updatedAt        DateTime    @updatedAt
+
+    @@unique([integrationId, orgId, lineItemName, date])
+    @@map("aws_billing_report")
+}
+
+model DataTransfer {
+    id                          Int       @id @unique @default(autoincrement())
+    orgId                       Int
+    integrationId               Int?
+    provider                    String
+    accountId                   String?
+    sourceRegion                String?
+    destinationRegion           String?
+    sourceAvailabilityZone      String?
+    destinationAvailabilityZone String?
+    sourceServiceCode           String?
+    destinationServiceCode      String?
+    transferType                String?
+    transferCategory            String?
+    usageType                   String?
+    usageVolume                 Decimal?
+    volumeUnit                  String?
+    unitRate                    Decimal?
+    costAmount                  Decimal
+    currency                    String    @default("USD")
+    billingPeriodStart          DateTime?
+    billingPeriodEnd            DateTime?
+    usageDate                   DateTime
+    resourceId                  String?
+    pricingTerm                 String?
+    createdAt                   DateTime  @default(now())
+    updatedAt                   DateTime  @updatedAt
+
+    // Indexes for performance
+    @@index([provider, orgId, usageDate])
+    @@index([transferType, costAmount])
+    @@index([sourceRegion, destinationRegion])
+    @@index([sourceServiceCode])
+    @@index([accountId, billingPeriodStart])
+    @@index([provider, transferType, usageDate, costAmount])
+    @@map("data_transfers")
+}
+
+model AwsCostAndUsage {
+    id                         String   @default(uuid())
+    orgId                      Int
+    pullFromIntegrationId      Int
+    integrationId              Int?
+    provider                   String
+    identity_line_item_id      String
+    line_item_usage_start_date DateTime
+    resource_tags              Json?
+
+    identity_time_interval                                          String?
+    bill_invoice_id                                                 String?
+    bill_invoicing_entity                                           String?
+    bill_billing_entity                                             String?
+    bill_bill_type                                                  String?
+    bill_payer_account_id                                           String?
+    bill_billing_period_start_date                                  DateTime?
+    bill_billing_period_end_date                                    DateTime?
+    line_item_usage_account_id                                      String?
+    line_item_line_item_type                                        String?
+    line_item_usage_end_date                                        DateTime?
+    line_item_product_code                                          String?
+    line_item_usage_type                                            String?
+    line_item_operation                                             String?
+    line_item_availability_zone                                     String?
+    line_item_resource_id                                           String?
+    line_item_usage_amount                                          Float?
+    line_item_normalization_factor                                  Float?
+    line_item_normalized_usage_amount                               Float?
+    line_item_currency_code                                         String?
+    line_item_unblended_rate                                        String?
+    line_item_unblended_cost                                        Float?
+    line_item_blended_rate                                          String?
+    line_item_blended_cost                                          Float?
+    line_item_line_item_description                                 String?
+    line_item_tax_type                                              String?
+    line_item_net_unblended_rate                                    String?
+    line_item_net_unblended_cost                                    Float?
+    line_item_legal_entity                                          String?
+    product_product_name                                            String?
+    product_purchase_option                                         String?
+    product_size_flex                                               String?
+    product_account_assistance                                      String?
+    product_alarm_type                                              String?
+    product_alpha3countrycode                                       String?
+    product_api_calls                                               String?
+    product_architectural_review                                    String?
+    product_architecture                                            String?
+    product_architecture_support                                    String?
+    product_attachment_type                                         String?
+    product_availability                                            String?
+    product_availability_zone                                       String?
+    product_backupservice                                           String?
+    product_best_practices                                          String?
+    product_bundle                                                  String?
+    product_bundle_description                                      String?
+    product_bundle_group                                            String?
+    product_cache_engine                                            String?
+    product_cache_type                                              String?
+    product_capacity                                                String?
+    product_capacitystatus                                          String?
+    product_case_severityresponse_times                             String?
+    product_category                                                String?
+    product_ci_type                                                 String?
+    product_classicnetworkingsupport                                String?
+    product_clock_speed                                             String?
+    product_cloud_search_version                                    String?
+    product_compute_family                                          String?
+    product_compute_type                                            String?
+    product_connection_type                                         String?
+    product_content_type                                            String?
+    product_continent                                               String?
+    product_country                                                 String?
+    product_counts_against_quota                                    String?
+    product_cputype                                                 String?
+    product_current_generation                                      String?
+    product_customer_service_and_communities                        String?
+    product_data_transfer_quota                                     String?
+    product_database_edition                                        String?
+    product_database_engine                                         String?
+    product_datatransferout                                         String?
+    product_dedicated_ebs_throughput                                String?
+    product_deployment_option                                       String?
+    product_describes                                               String?
+    product_description                                             String?
+    product_destination_country_iso_code                            String?
+    product_direct_connect_location                                 String?
+    product_durability                                              String?
+    product_ecu                                                     String?
+    product_edition                                                 String?
+    product_endpoint_type                                           String?
+    product_engine_code                                             String?
+    product_engine_major_version                                    String?
+    product_enhanced_networking_supported                           String?
+    product_equivalentondemandsku                                   String?
+    product_event_type                                              String?
+    product_extended_support_pricing_year                           String?
+    product_fee_code                                                String?
+    product_fee_description                                         String?
+    product_file_system_type                                        String?
+    product_finding_group                                           String?
+    product_finding_source                                          String?
+    product_finding_storage                                         String?
+    product_free_overage                                            String?
+    product_free_trial                                              String?
+    product_free_usage_included                                     String?
+    product_from_location                                           String?
+    product_from_location_type                                      String?
+    product_from_region_code                                        String?
+    product_georegioncode                                           String?
+    product_gets                                                    String?
+    product_gpu_memory                                              String?
+    product_group                                                   String?
+    product_group_description                                       String?
+    product_included_services                                       String?
+    product_instance                                                String?
+    product_instance_family                                         String?
+    product_instance_type                                           String?
+    product_instance_type_family                                    String?
+    product_instances                                               String?
+    product_instancesku                                             String?
+    product_intel_avx2_available                                    String?
+    product_intel_avx_available                                     String?
+    product_intel_turbo_available                                   String?
+    product_invocation                                              String?
+    product_launch_support                                          String?
+    product_license                                                 String?
+    product_license_model                                           String?
+    product_location                                                String?
+    product_location_type                                           String?
+    product_logs_destination                                        String?
+    product_marketoption                                            String?
+    product_max_iops_burst_performance                              String?
+    product_max_iopsvolume                                          String?
+    product_max_throughputvolume                                    String?
+    product_max_volume_size                                         String?
+    product_maximum_storage_volume                                  String?
+    product_memory                                                  String?
+    product_memory_gib                                              String?
+    product_memorytype                                              String?
+    product_message_countfee                                        String?
+    product_message_delivery_frequency                              String?
+    product_message_delivery_order                                  String?
+    product_message_type                                            String?
+    product_min_volume_size                                         String?
+    product_minimum_storage_volume                                  String?
+    product_network_performance                                     String?
+    product_normalization_size_factor                               String?
+    product_operating_system                                        String?
+    product_operation                                               String?
+    product_operations_support                                      String?
+    product_ops_items                                               String?
+    product_origin                                                  String?
+    product_origination_id_type                                     String?
+    product_overage_type                                            String?
+    product_overhead                                                String?
+    product_pack_size                                               String?
+    product_parameter_type                                          String?
+    product_physical_processor                                      String?
+    product_platofeaturetype                                        String?
+    product_platopricingtype                                        String?
+    product_port_speed                                              String?
+    product_pre_installed_sw                                        String?
+    product_pricingplan                                             String?
+    product_proactive_guidance                                      String?
+    product_processor_architecture                                  String?
+    product_processor_features                                      String?
+    product_product_family                                          String?
+    product_product_type                                            String?
+    product_programmatic_case_management                            String?
+    product_provider                                                String?
+    product_provisioned                                             String?
+    product_purchaseterm                                            String?
+    product_q_present                                               String?
+    product_queue_type                                              String?
+    product_ratetype                                                String?
+    product_recipient                                               String?
+    product_region                                                  String?
+    product_region_code                                             String?
+    product_replication_type                                        String?
+    product_request_description                                     String?
+    product_request_type                                            String?
+    product_resource_price_group                                    String?
+    product_resource_type                                           String?
+    product_rootvolume                                              String?
+    product_route_type                                              String?
+    product_routing_target                                          String?
+    product_routing_type                                            String?
+    product_running_mode                                            String?
+    product_scan_type                                               String?
+    product_servicecode                                             String?
+    product_servicename                                             String?
+    product_sku                                                     String?
+    product_software_included                                       String?
+    product_standard_group                                          String?
+    product_standard_storage                                        String?
+    product_steps                                                   String?
+    product_storage                                                 String?
+    product_storage_class                                           String?
+    product_storage_media                                           String?
+    product_storage_type                                            String?
+    product_subscription_type                                       String?
+    product_subservice                                              String?
+    product_technical_support                                       String?
+    product_tenancy                                                 String?
+    product_thirdparty_software_support                             String?
+    product_throughput                                              String?
+    product_throughput_capacity                                     String?
+    product_tickettype                                              String?
+    product_tiertype                                                String?
+    product_time_window                                             String?
+    product_to_location                                             String?
+    product_to_location_type                                        String?
+    product_to_region_code                                          String?
+    product_training                                                String?
+    product_transfer_type                                           String?
+    product_type                                                    String?
+    product_type_description                                        String?
+    product_updates                                                 String?
+    product_usage_group                                             String?
+    product_usage_volume                                            String?
+    product_usagetype                                               String?
+    product_uservolume                                              String?
+    product_vaulttype                                               String?
+    product_vcpu                                                    String?
+    product_version                                                 String?
+    product_virtual_interface_type                                  String?
+    product_volume_api_name                                         String?
+    product_volume_type                                             String?
+    product_vpcnetworkingsupport                                    String?
+    product_who_can_open_cases                                      String?
+    product_with_active_users                                       String?
+    pricing_lease_contract_length                                   String?
+    pricing_offering_class                                          String?
+    pricing_purchase_option                                         String?
+    pricing_rate_code                                               String?
+    pricing_rate_id                                                 String?
+    pricing_currency                                                String?
+    pricing_public_on_demand_cost                                   Float?
+    pricing_public_on_demand_rate                                   String?
+    pricing_term                                                    String?
+    pricing_unit                                                    String?
+    reservation_amortized_upfront_cost_for_usage                    Float?
+    reservation_amortized_upfront_fee_for_billing_period            Float?
+    reservation_effective_cost                                      Float?
+    reservation_end_time                                            String?
+    reservation_modification_status                                 String?
+    reservation_net_amortized_upfront_cost_for_usage                Float?
+    reservation_net_amortized_upfront_fee_for_billing_period        Float?
+    reservation_net_effective_cost                                  Float?
+    reservation_net_recurring_fee_for_usage                         Float?
+    reservation_net_unused_amortized_upfront_fee_for_billing_period Float?
+    reservation_net_unused_recurring_fee                            Float?
+    reservation_net_upfront_value                                   Float?
+    reservation_normalized_units_per_reservation                    String?
+    reservation_number_of_reservations                              String?
+    reservation_recurring_fee_for_usage                             Float?
+    reservation_reservation_a_r_n                                   String?
+    reservation_start_time                                          String?
+    reservation_subscription_id                                     String?
+    reservation_total_reserved_normalized_units                     String?
+    reservation_total_reserved_units                                String?
+    reservation_units_per_reservation                               String?
+    reservation_unused_amortized_upfront_fee_for_billing_period     Float?
+    reservation_unused_normalized_unit_quantity                     Float?
+    reservation_unused_quantity                                     Float?
+    reservation_unused_recurring_fee                                Float?
+    reservation_upfront_value                                       Float?
+    discount_edp_discount                                           Float?
+    discount_private_rate_discount                                  Float?
+    discount_total_discount                                         Float?
+    savings_plan_total_commitment_to_date                           Float?
+    savings_plan_savings_plan_a_r_n                                 String?
+    savings_plan_savings_plan_rate                                  Float?
+    savings_plan_used_commitment                                    Float?
+    savings_plan_savings_plan_effective_cost                        Float?
+    savings_plan_amortized_upfront_commitment_for_billing_period    Float?
+    savings_plan_recurring_commitment_for_billing_period            Float?
+    savings_plan_start_time                                         String?
+    savings_plan_end_time                                           String?
+    savings_plan_instance_type_family                               String?
+    savings_plan_offering_type                                      String?
+    savings_plan_payment_option                                     String?
+    savings_plan_purchase_term                                      String?
+    savings_plan_region                                             String?
+    savings_plan_net_savings_plan_effective_cost                    Float?
+    savings_plan_net_amortized_upfront_commitment                   Float?
+    savings_plan_net_recurring_commitment                           Float?
+
+    @@id([id, line_item_usage_start_date])
+    @@unique([identity_line_item_id, line_item_usage_start_date])
+    @@index(fields: [orgId], name: "idx_AwsCostAndUsage_orgId")
+    @@map("aws_cost_and_usage")
+}
+
+model GcpCostAndUsage {
+    id                     String    @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    pullFromIntegrationId  Int
+    integrationId          Int?
+    orgId                  Int
+    billingAccountId       String?
+    serviceId              String?
+    serviceDescription     String?
+    skuId                  String?
+    skuDescription         String?
+    usageStartTime         DateTime
+    usageEndTime           DateTime?
+    projectId              String?
+    projectNumber          String?
+    projectName            String?
+    projectLabels          Json?
+    projectAncestryNumbers String?
+    projectAncestors       Json?
+    labels                 Json?
+    systemLabels           Json?
+    location               String?
+    country                String?
+    region                 String?
+    zone                   String?
+    resourceId             String?
+    resourceName           String?
+    globalResourceName     String?
+    tags                   Json?
+    effectivePrice         Float?
+    tierStartAmount        Float?
+    priceUnit              String?
+    pricingUnitQuantity    Float?
+    exportTime             DateTime?
+    cost                   Float?
+    currency               String?
+    currencyConversionRate Float?
+    usageAmount            Float?
+    usageUnit              String?
+    amountInPricingUnits   Float?
+    pricingUnit            String?
+    discounts              Float?
+    promotionsAndOthers    Float?
+    invoiceMonth           String?
+    costType               String?
+    adjustmentInfo         Json?
+    costAtList             Float?
+    transactionType        String?
+    sellerName             String?
+    subscriptionInstanceId String?
+    createdAt              DateTime  @default(now())
+    updatedAt              DateTime  @default(now()) @updatedAt
+
+    @@unique([id, usageStartTime])
+    @@index([billingAccountId, serviceDescription, skuDescription, usageStartTime, projectId, location, region, orgId, integrationId])
+    @@map("gcp_cost_and_usage")
+}
+
+model OracleCostAndUsage {
+    id                         Int         @id @default(autoincrement())
+    reportName                 String
+    orgId                      Int
+    integrationId              Int
+    integration                Integration @relation(fields: [integrationId], references: [id])
+    availabilityZone           String?
+    billedCost                 Float
+    billedCostInUsd            Float
+    billingAccountId           String
+    billingAccountName         String?
+    billingCurrency            String?
+    billingPeriodEnd           DateTime
+    billingPeriodStart         DateTime
+    chargeCategory             String
+    chargeDescription          String
+    chargeFrequency            String
+    chargePeriodEnd            DateTime
+    chargePeriodStart          DateTime
+    chargeSubcategory          String?
+    commitmentDiscountCategory String?
+    commitmentDiscountId       String?
+    commitmentDiscountName     String?
+    commitmentDiscountType     String?
+    effectiveCost              Float
+    invoiceIssuer              String
+    listCost                   Float
+    listUnitPrice              Float
+    pricingCategory            String?
+    pricingQuantity            Float
+    pricingUnit                String
+    provider                   String
+    publisher                  String
+    region                     String
+    resourceId                 String
+    resourceName               String?
+    resourceType               String
+    serviceCategory            String
+    serviceName                String
+    skuId                      String
+    skuPriceId                 String?
+    subAccountId               String
+    subAccountName             String
+    tags                       Json
+    usageQuantity              Float
+    usageUnit                  String
+    ociReferenceNumber         String
+    ociCompartmentId           String
+    ociCompartmentName         String
+    ociOverageFlag             String?
+    ociUnitPriceOverage        Float?
+    ociBilledQuantityOverage   Float?
+    ociCostOverage             Float?
+    ociAttributedUsage         Float
+    ociAttributedCost          Float
+    ociBackReferenceNumber     String?
+
+    @@map("oracle_cost_and_usage")
+}
+
+model ExportAwsEc2Prices {
+    id                           String   @id @unique @default(uuid())
+    instanceType                 String?
+    partition                    String?
+    region                       String?
+    tenancy                      String?
+    operatingSystem              String?
+    preInstalledSoftware         String?
+    bringYourOwnLicense          Boolean?
+    onDemandHour                 Float?
+    reserved                     Json?
+    savings                      Json?
+    spotMinPrice                 Float?
+    spotMaxPrice                 Float?
+    spotAvgPrice                 Float?
+    bestOnDemandHourPriceDiff    Float?
+    bestOnDemandHourPrice        Float?
+    bestOnDemandHourPriceRegion  String?
+    bestOnDemandHourPriceRegions String[]
+    createdDateTime              DateTime @default(now())
+
+    @@index([instanceType, region, tenancy, operatingSystem])
+    @@map("export_aws_ec2_prices")
+}
+
+model ExportAwsEc2Types {
+    id                                   String    @id @unique @default(uuid())
+    instanceType                         String? // The name or identifier of the EC2 instance type (e.g., t2.micro)
+    instanceFamily                       String? // The family category of the instance (e.g., General Purpose, Compute Optimized)
+    instanceFamilyName                   String? // A more descriptive name for the instance family (e.g., T2, M5)
+    instanceFamilyBaseName               String? // The base name for the instance family, typically a shorter version (e.g., T, M)
+    partition                            String[] // AWS partition (e.g., aws, aws-cn for China, aws-us-gov for GovCloud)
+    regions                              String[] // List of AWS regions where this instance type is available
+    freeTierEligible                     Boolean? // Indicates if this instance is eligible for the AWS Free Tier
+    sizeFactor                           Float? // Factor representing the instance size relative to others in the same family
+    bareMetal                            Boolean? // Whether the instance type runs directly on physical servers (bare metal)
+    dedicatedHostsSupport                Boolean? // Whether this instance type is supported on dedicated hosts
+    burstablePerformanceSupport          Boolean? // Indicates if this instance type supports burstable performance (applicable to T-series)
+    operatingSystem                      String[] // List of supported operating systems (e.g., Linux, Windows)
+    preInstalledSoftware                 String[] // Pre-installed software (e.g., SQL Server, RHEL)
+    bringYourOwnLicense                  Boolean[] // Whether users can bring their own software licenses (BYOL)
+    tenancy                              String[] // List of tenancy options (e.g., Default, Dedicated, Host)
+    usageClass                           String[] // Usage classes supported by the instance (e.g., On-Demand, Reserved, Spot)
+    placementGroupStrategy               String[] // Placement group strategies supported (e.g., Cluster, Spread)
+    rootDeviceType                       String[] // The root device type (e.g., EBS, Instance Store)
+    bootMode                             String[] // The boot mode (e.g., BIOS, UEFI)
+    virtualizationType                   String[] // Virtualization type (e.g., HVM, PV)
+    hypervisor                           String? // Hypervisor type used by the instance (e.g., Xen, Nitro)
+    hibernationSupport                   Boolean? // Whether the instance type supports hibernation
+    autoRecoverySupport                  Boolean? // Whether the instance supports automatic recovery from system failures
+    familySizes                          String[] // Array of available sizes within the same family (e.g., t2.micro, t2.large)
+    familySiblingSizes                   String[] // Array of sibling instance sizes across different generations
+    instanceGenerations                  String[] // Array of supported generations (e.g., Gen1, Gen2)
+    hasNewerGeneration                   Boolean? // Whether there is a newer generation available for the instance
+    similarInstances                     String[] // Array of similar instance types for comparison
+    sageMakerInstances                   String[] // Array of SageMaker instances based on this EC2 type
+    rdsInstances                         String[] // Array of RDS instances using this EC2 type
+    documentDBInstances                  String[] // Array of DocumentDB instances using this EC2 type
+    neptuneInstances                     String[] // Array of Neptune instances using this EC2 type
+    openSearchInstances                  String[] // Array of OpenSearch instances using this EC2 type
+    elastiCacheInstances                 String[] // Array of ElastiCache instances using this EC2 type
+    memorySizeInMB                       Int? // Memory size in MB available for the instance
+    ec2ComputeUnits                      Int? // Number of EC2 Compute Units (ECU) for the instance
+    processor                            String? // The processor model used in the instance (e.g., Intel Xeon, AMD EPYC)
+    processorVCPUCount                   Int? // Total number of vCPUs available for the instance
+    processorClockSpeed                  Float? // Base clock speed of the processor in GHz
+    processorArchitectureBase            String? // Base architecture of the processor (e.g., x86, ARM)
+    processorArchitecture                String[] // Detailed architecture of the processor (e.g., x86_64, ARM64)
+    processorFeature                     String[] // Key features of the processor (e.g., AVX2, Turbo Boost)
+    processorSustainedClockSpeedInGHz    Float? // Sustained clock speed of the processor in GHz
+    processorDefaultCores                Int? // Default number of physical cores in the processor
+    processorDefaultThreadsPerCore       Int? // Default number of threads per core for the processor
+    processorIntelTurboAvailable         Boolean? // Whether Intel Turbo Boost is available on the processor
+    processorIntelAVXAvailable           Boolean? // Whether Intel AVX instruction set is available
+    processorIntelAVX2Available          Boolean? // Whether Intel AVX2 instruction set is available
+    instanceStorageSupport               Boolean? // Whether the instance type supports instance storage
+    instanceStorage                      String? // Details of instance storage (e.g., SSD, HDD)
+    instanceStorageTotalSizeInGB         Int? // Total size of instance storage in GB
+    instanceStorageDiskSizeInGB          Int? // Size of each disk in GB for instance storage
+    instanceStorageDiskCount             Int? // Number of disks in instance storage
+    instanceStorageDiskType              String? // Type of disk used for instance storage (e.g., NVMe, SATA)
+    instanceStorageNVMeSupport           Boolean? // Whether the instance supports NVMe storage
+    instanceStorageEncryptionSupport     Boolean? // Whether the instance supports encryption for instance storage
+    ebsOptimizedSupport                  String? // Whether the instance supports EBS-optimized volumes
+    ebsEncryptionSupport                 String? // Whether the instance supports encryption for EBS volumes
+    ebsNVMeSupport                       String? // Whether the instance supports NVMe for EBS volumes
+    ebsDedicatedThroughput               Float? // Whether the instance has dedicated EBS throughput
+    ebsDedicatedThroughputUpTo           Boolean? // Maximum dedicated throughput for EBS in Gbps
+    ebsOptimizedBaselineBandwidthInMbps  Float? // Baseline bandwidth for EBS in Mbps
+    ebsOptimizedBaselineThroughputInMbps Float? // Baseline throughput for EBS in MBps
+    ebsOptimizedBaselineIOPS             Float? // Baseline IOPS for EBS volumes
+    ebsOptimizedMaxBandwidthInMbps       Float? // Maximum bandwidth for EBS in Mbps
+    ebsOptimizedMaxThroughputInMbps      Float? // Maximum throughput for EBS in MBps
+    ebsOptimizedMaxIOPS                  Float? // Maximum IOPS for EBS volumes
+    networkingPerformance                String? // Details of the networking performance (e.g., 10 Gbps)
+    networkingEnhancedSupport            Boolean? // Whether enhanced networking is supported
+    networkingVPCSupport                 Boolean? // Whether the instance can only be launched in a VPC
+    networkingMaxInterfaces              Int? // Maximum number of network interfaces supported
+    networkingMaxCards                   Int? // Maximum number of network cards supported
+    networkingIPv4AddressPerInterface    Int? // Maximum number of IPv4 addresses per network interface
+    networkingIPv6AddressPerInterface    Int? // Maximum number of IPv6 addresses per network interface
+    networkingIPv6Support                Boolean? // Whether the instance supports IPv6
+    networkingENASupport                 Boolean? // Whether the instance supports Elastic Network Adapter (ENA)
+    networkingEFASupport                 Boolean? // Whether the instance supports Elastic Fabric Adapter (EFA)
+    networkingEFAMaxInterfaces           Int? // Maximum number of interfaces for EFA
+    networkingEncryptionInTransitSupport Boolean? // Whether the instance supports encryption of data in transit
+    networkingENASRDSupport              Boolean? // Whether the instance supports ENA for Amazon RDS
+    networkingClassicRegion              String[] // Whether the instance supports Classic networking (outside VPC)
+    hasGPU                               Boolean? // Whether the instance type has a GPU
+    gpuCount                             Int? // Number of GPUs available in the instance
+    gpuName                              String? // Name of the GPU model used
+    gpuManufacturer                      String? // Manufacturer of the GPU (e.g., NVIDIA, AMD)
+    gpuMemoryInMB                        Int? // Memory available for the GPU in MB
+    gpuTotalMemoryInMB                   Int? // Total GPU memory for the instance in MB
+    acceleratorMemoryInMB                Int? // Accelerator memory available for the instance in MB
+    hasInferenceAccelerator              Boolean? // Whether the instance has an inference accelerator
+    inferenceAcceleratorName             String? // Name of the inference accelerator used
+    inferenceAcceleratorCount            Int? // Number of inference accelerators available in the instance
+    inferenceAcceleratorManufacturer     String? // Manufacturer of the inference accelerator
+    hasFPGA                              Boolean? // Whether the instance type has an FPGA
+    fpgaName                             String? // Name of the FPGA used
+    fpgaManufacturer                     String? // Manufacturer of the FPGA
+    fpgaCount                            Int? // Number of FPGAs available in the instance
+    fpgaMemoryInMB                       Int? // Memory available for the FPGA in MB
+    fpgaTotalMemoryInMB                  Int? // Total FPGA memory for the instance in MB
+    createdDateTime                      DateTime  @default(now()) // Timestamp indicating when the instance data was created
+
+    @@map("export_aws_ec2_types")
+}
+
+model ExportAwsRdsPrices {
+    id                           String   @id @unique @default(uuid())
+    instanceType                 String?
+    partition                    String?
+    region                       String?
+    outpost                      Boolean?
+    databaseEngine               String?
+    databaseEdition              String?
+    custom                       Boolean?
+    licenseModel                 String?
+    deploymentOption             String?
+    auroraIOOptimized            Boolean?
+    engineMediaType              String?
+    reserved                     Json?
+    onDemandHour                 Float?
+    bestOnDemandHourPriceDiff    Float?
+    bestOnDemandHourPrice        Float?
+    bestOnDemandHourPriceRegion  String?
+    bestOnDemandHourPriceRegions String[]
+    createdDateTime              DateTime @default(now())
+
+    @@index([instanceType, region, databaseEngine, licenseModel])
+    @@map("export_aws_rds_prices")
+}
+
+model ExportAwsRdsTypes {
+    id                                   String   @id @unique @default(uuid())
+    instanceType                         String? // The specific type or size of the database instance (e.g., db.c6gd.12xlarge)
+    baseInstanceType                     String? // The base instance type that the specific database instance is based on (e.g., c6gd.12xlarge)
+    instanceFamily                       String? // The category or family that the instance belongs to (e.g., Compute optimized)
+    instanceFamilyName                   String? // The name of the instance family (e.g., c6gd)
+    instanceFamilyBaseName               String? // The base name for the instance family (e.g., c6)
+    partition                            String[] // The cloud provider or service partition (e.g., aws)
+    regions                              String[] // A list of regions where the instance is available (e.g., ['us-east-1', 'eu-central-1'])
+    burstablePerformanceSupport          Boolean? // Indicates if the instance supports burstable performance (true/false)
+    rootDeviceType                       String[] // The type of root device used for the instance (e.g., ['ebs'])
+    bootMode                             String[] // The boot mode supported by the instance (e.g., ['uefi'])
+    virtualizationType                   String[] // The type of virtualization used for the instance (e.g., ['hvm'])
+    hypervisor                           String? // The hypervisor managing the VM (e.g., nitro)
+    familySizes                          String[] // A list of instance sizes within the same family (e.g., ['db.c6gd.medium', 'db.c6gd.16xlarge'])
+    familySiblingSizes                   String[] // A list of sibling instance sizes from other families that are comparable
+    instanceGenerations                  String[] // A list of generations for the instance (e.g., ['db.c6gd.12xlarge'])
+    hasNewerGeneration                   Boolean? // Indicates if there is a newer generation available for this instance type (true/false)
+    memorySizeInMB                       Int? // The total memory available for the instance in megabytes (e.g., 98304 MB, 131072 MB)
+    processor                            String? // The processor model used in the instance (e.g., AWS Graviton2)
+    processorVCPUCount                   Int? // The total number of virtual CPUs (vCPUs) available for the instance (e.g., 48, 64)
+    processorClockSpeed                  Float? // The base clock speed of the processor (e.g., 2.5 GHz)
+    processorArchitectureBase            String? // The base architecture of the processor (e.g., 64-bit)
+    processorArchitecture                String[] // A detailed description of the processor architecture (e.g., ['arm64'])
+    processorFeature                     String[] // Additional processor features (if applicable)
+    processorSustainedClockSpeedInGHz    Float? // The sustained clock speed of the processor in GHz (if applicable)
+    processorDefaultCores                Int? // The default number of cores for the instance's processor (e.g., 48)
+    processorDefaultThreadsPerCore       Int? // The default number of threads per core for the processor (e.g., 1)
+    instanceStorageSupport               Boolean? // Specifies if the instance supports local instance storage (true/false)
+    instanceStorageTotalSizeInGB         Int? // The total amount of instance storage available, in gigabytes (e.g., 2850 GB, 3800 GB)
+    instanceStorageDiskSizeInGB          Int? // The size of each storage disk, in gigabytes (if applicable)
+    instanceStorageDiskCount             Int? // The number of storage disks included (if applicable)
+    instanceStorageDiskType              String? // The type of storage disk (e.g., ssd)
+    instanceStorageNVMeSupport           Boolean? // Indicates if NVMe storage is supported (true/false)
+    instanceStorageEncryptionSupport     Boolean? // Indicates if encryption is supported for the instance storage (true/false)
+    ebsOptimizedSupport                  Boolean? // Specifies if the instance supports EBS optimization (true/false)
+    ebsEncryptionSupport                 Boolean? // Indicates if EBS encryption is supported (true/false)
+    ebsNVMeSupport                       Boolean? // Indicates if NVMe support for EBS is available (true/false)
+    ebsDedicatedThroughput               Boolean? // Indicates if the instance has dedicated throughput for EBS (true/false)
+    ebsDedicatedThroughputUpTo           Float? // The maximum dedicated throughput for EBS, in Mbps (e.g., 14250 Mbps, 19000 Mbps)
+    ebsOptimizedBaselineBandwidthInMbps  Float? // The baseline bandwidth for EBS in Mbps (e.g., 2375 Mbps)
+    ebsOptimizedBaselineThroughputInMbps Float? // The baseline throughput for EBS in Mbps (e.g., 1781.25 Mbps)
+    ebsOptimizedBaselineIOPS             Float? // The baseline IOPS for EBS-optimized instances (e.g., 50000, 80000)
+    ebsOptimizedMaxBandwidthInMbps       Float? // The maximum bandwidth for EBS-optimized instances in Mbps (e.g., 14250 Mbps, 19000 Mbps)
+    ebsOptimizedMaxThroughputInMbps      Float? // The maximum throughput for EBS-optimized instances in Mbps (e.g., 1781.25 Mbps, 2375 Mbps)
+    ebsOptimizedMaxIOPS                  Float? // The maximum IOPS for EBS-optimized instances (e.g., 50000, 80000)
+    networkingPerformance                String? // The network performance level (e.g., 20 Gbps, Up to 10 Gbps)
+    networkingEnhancedSupport            Boolean? // Specifies if enhanced networking support is available (true/false)
+    networkingMaxInterfaces              Int? // The maximum number of network interfaces supported (e.g., 8, 15)
+    networkingMaxCards                   Int? // The maximum number of network cards supported (if applicable)
+    networkingIPv4AddressPerInterface    Int? // The maximum number of IPv4 addresses per interface
+    networkingIPv6AddressPerInterface    Int? // The maximum number of IPv6 addresses per interface
+    networkingIPv6Support                Boolean? // Specifies if IPv6 support is available (true/false)
+    networkingENASupport                 Boolean? // Indicates if Elastic Network Adapter (ENA) support is available (true/false)
+    networkingEFASupport                 Boolean? // Specifies if Elastic Fabric Adapter (EFA) support is available (true/false)
+    networkingEFAMaxInterfaces           Int? // The maximum number of EFA interfaces supported
+    networkingEncryptionInTransitSupport Boolean? // Specifies if network encryption in transit is supported (true/false)
+    networkingENASRDSupport              Boolean? // Indicates if ENA SRD (Scalable Reliable Datagram) support is available (true/false)
+    createdDateTime                      DateTime @default(now()) // Timestamp indicating when the instance data was created
+
+    @@map("export_aws_rds_types")
+}
+
+model ExportAzureVmPrices {
+    id                    String   @id @unique @default(uuid())
+    vmName                String?
+    regionId              String?
+    regionName            String?
+    tier                  String?
+    paymentType           String?
+    linuxPrice            Float?
+    windowsPrice          Float?
+    pricePerMemoryLinux   Float?
+    pricePerMemoryWindows Float?
+    pricePerCoreLinux     Float?
+    pricePerCoreWindows   Float?
+    bestPriceRegion       String?
+    bestSecondPriceRegion String?
+    createdDateTime       DateTime @default(now())
+
+    @@index([vmName, regionId, tier, paymentType])
+    @@map("export_azure_vm_prices")
+}
+
+model ExportAzureVmTypes {
+    id                   String   @id @unique @default(uuid())
+    vmName               String? // The name or identifier of the VM instance.
+    cpuDesc              String? // Description of the CPU model used by the VM instance
+    cpuArchitecture      String? // The architecture of the CPU (e.g., x64)
+    numaNodes            Int? // Number of Non-Uniform Memory Access (NUMA) nodes for the VM
+    perfScore            Float? // Performance score or rating of the VM
+    hyperVGen            String? // Generation of Hyper-V support (e.g., V1, V2)
+    maxNetInter          Int? // Maximum network interface support for the VM
+    rdmaEnabled          Boolean? // Whether Remote Direct Memory Access (RDMA) is enabled
+    acceleratedNet       Boolean? // Whether accelerated networking is enabled
+    combinedIOPS         BigInt? // Total combined IOPS capacity
+    uncachedDiskIOPS     BigInt? // IOPS capacity for uncached disk operations
+    combinedWriteBSecond BigInt? // Maximum combined write bandwidth in bytes per second
+    combinedReadBSecond  BigInt? // Maximum combined read bandwidth in bytes per second
+    acus                 Int? // Azure Compute Units (ACUs) for the VM
+    gpus                 Int? // Number of GPUs assigned to the VM instance
+    canonicalName        String? // A canonical or standard name for the VM instance type
+    numberOfCores        Int? // Number of CPU cores available in the VM
+    osDiskSizeInMB       BigInt? // The size of the operating system disk in MB
+    resourceDiskSizeInMB BigInt? // The size of the resource disk in MB
+    memoryInMB           BigInt? // The amount of memory available to the VM in MB
+    maxDataDiskCount     Int? // Maximum number of data disks that can be attached to the VM
+    supportPremiumDisk   Boolean? // Whether the VM supports premium storage
+    modifiedDate         DateTime @updatedAt // The date when the instance data was last modified
+    createdDateTime      DateTime @default(now())
+
+    @@map("export_azure_vm_types")
+}
+
+model ExportGcpComputePrices {
+    id                           String   @id @unique @default(uuid())
+    instanceType                 String?
+    region                       String?
+    operatingSystem              String?
+    priceOnDemand                Float?
+    priceCommit1Yr               Float?
+    priceCommit3Yr               Float?
+    priceSpot                    Float?
+    bestOnDemandHourPrice        Float?
+    bestOnDemandHourPriceDiff    Float?
+    bestOnDemandHourPriceRegion  String?
+    bestOnDemandHourPriceRegions String[]
+    createdDateTime              DateTime @default(now())
+
+    @@index([instanceType, region, operatingSystem])
+    @@map("export_gcp_compute_prices")
+}
+
+model ExportAzureSqlPrices {
+    id               String   @id @unique @default(uuid())
+    sqlInstanceType  String?  @map("sql_instance_type")
+    regionId         String?  @map("region_id")
+    regionName       String?  @map("region_name")
+    databaseEngine   String?  @map("database_engine")
+    databaseEdition  String?  @map("database_edition")
+    deploymentOption String?  @map("deployment_option")
+    licenseModel     String?  @map("license_model")
+    tier             String?
+    pricingType      String?
+    reservationTerm  String?
+    vCoreCount       Int?     @map("v_core_count")
+    hourlyCost       Float?   @map("hourly_cost")
+    monthlyCost      Float?   @map("monthly_cost")
+    storageCostPerGB Float?   @map("storage_cost_per_gb")
+    backupCostPerGB  Float?   @map("backup_cost_per_gb")
+    createdDateTime  DateTime @default(now()) @map("created_date_time")
+
+    @@index([sqlInstanceType, regionId, databaseEngine, databaseEdition])
+    @@map("export_azure_sql_prices")
+}
+
+model ExportGcpComputeTypes {
+    id                           String   @id @unique @default(uuid())
+    instanceType                 String? // Name or identifier of the VM instance type (e.g., a2-highgpu-1g)
+    instanceFamilyName           String? // Family name or category that the VM instance belongs to (e.g., A2)
+    description                  String? // Brief description of the instance's capabilities
+    instanceFamily               String? // Broader family classification of the instance (e.g., Accelerator optimized)
+    regions                      String[] // List of regions where the instance type is available (e.g., ['asia-northeast1', 'us-central1'])
+    processor                    String? // Name of the processor model used in the VM (e.g., Intel Cascade Lake)
+    processorArchitecture        String? // Architecture of the processor (e.g., x86_64)
+    processorVCPUType            String? // Type of virtual CPU (vCPU) utilized (e.g., Thread)
+    processorVCPUCount           Int? // Total number of vCPUs available for the instance
+    processorIsSharedCPU         Boolean? // Indicates if the processor is shared with other VMs
+    memorySizeInMB               BigInt? // Total amount of memory available for the VM in MB
+    hasGPU                       Boolean? // Indicates if the instance includes a GPU
+    gpuCount                     Int? // Number of GPUs included in the VM instance
+    gpuType                      String? // Type of GPU used (e.g., nvidia-tesla-a100)
+    extendedMemory               Boolean? // Specifies if the instance has extended memory features
+    soleTenancy                  Boolean? // Indicates if the VM instance is running on a dedicated host
+    nestedVirtualization         Boolean? // Specifies if nested virtualization is enabled
+    customVMShapes               Boolean? // Indicates if the instance type supports custom VM shapes
+    confidentialCompute          Boolean? // Specifies if the instance supports confidential computing features
+    maximumPersistentDisks       Int? // Maximum number of persistent disks that can be attached to the instance
+    maximumPersistentDisksSizeGB BigInt? // Maximum total size of persistent disks that can be attached, in GB
+    diskInterfaceType            String[] // Type of disk interface supported (e.g., SCSI, NVMe)
+    localSSD                     Boolean? // Indicates if the instance supports local SSD storage
+    maxLocalSSDGB                Int? // Maximum size of local SSD storage available, in GB
+    standardPDs                  String[] // Indicates if standard persistent disks are supported
+    balancedPDs                  String[] // Indicates if balanced persistent disks are supported
+    ssdPDs                       String[] // Indicates if SSD persistent disks are supported
+    extremePDs                   Boolean? // Indicates if extreme persistent disks are supported
+    hyperdiskExtreme             Boolean? // Indicates if Hyperdisk Extreme is supported
+    hyperdiskThroughput          Boolean? // Indicates if Hyperdisk Throughput is supported
+    networkInterfaces            String[] // List of supported network interfaces (e.g., ['gVNIC', 'VirtIO-Net'])
+    sustainedDiscounts           Boolean? // Specifies if sustained use discounts are available
+    committedDiscounts           String[] // Indicates if committed use discounts are available
+    spotDiscounts                Boolean? // Indicates if spot pricing discounts are available
+    sustainedDiscounts25         Float? // Specifies if a 25% sustained discount is available
+    sustainedDiscounts50         Float? // Specifies if a 50% sustained discount is available
+    sustainedDiscounts75         Float? // Specifies if a 75% sustained discount is available
+    sustainedDiscounts100        Float? // Specifies if a 100% sustained discount is available
+    coremarkScore                BigInt? // Coremark benchmark score for the instance, representing compute performance
+    similarInstances             String[] // List of similar instance types for comparison (e.g., ['a2-highgpu-1g', 'g2-standard-12'])
+    createdDateTime              DateTime @default(now()) // Automatically set the creation date
+
+    @@map("export_gcp_compute_types")
+}
+
+model DrlMasterTagMapping {
+    id         Int     @id @default(autoincrement())
+    project    String
+    master_tag String?
+    unit_head  String?
+    unit       String?
+
+    @@unique([project])
+    @@map("drl_master_tag_mapping")
+}
+
+model AzurePayAsYouGoPrice {
+    id                   Int      @id @unique @default(autoincrement())
+    currencyCode         String
+    tierMinimumUnits     Float
+    retailPrice          Float
+    unitPrice            Float
+    armRegionName        String
+    location             String
+    effectiveStartDate   DateTime
+    meterId              String
+    meterName            String
+    productId            String
+    skuId                String
+    productName          String
+    skuName              String
+    serviceName          String
+    serviceId            String
+    serviceFamily        String
+    unitOfMeasure        String
+    type                 String
+    isPrimaryMeterRegion Boolean
+    armSkuName           String
+
+    @@unique([productName, skuName, armRegionName, unitOfMeasure])
+    @@map("azure_pay_as_you_go_prices")
+}
+
+model AzureAppServicePrice {
+    id              Int      @id @default(autoincrement())
+    skuName         String
+    productName     String
+    unitPrice       Float
+    currencyCode    String
+    armRegionName   String
+    location        String
+    unitOfMeasure   String
+    effectiveDate   DateTime
+    pricingType     String
+    armSkuName      String
+    reservationTerm String?
+    platform        String?
+    createdAt       DateTime @default(now())
+    updatedAt       DateTime @updatedAt
+
+    @@index([productName, skuName, armRegionName, pricingType])
+    @@map("azure_app_service_prices")
+}
+
+model AzureReservationCoverageDaily {
+    id                   Int      @id @unique @default(autoincrement())
+    orgId                Int
+    totalReservationCost Float
+    totalOnDemandCost    Float
+    percentage           Float
+    date                 DateTime
+    serviceName          String
+
+    @@unique([orgId, date, serviceName])
+    @@map("azure_reservation_coverage_daily")
+}
+
+enum ReportCategoryType {
+    UNTAGGED_ASSETS
+    NEW_ASSETS
+    UPTIME_ASSETS
+    PERSPECTIVE
+    ASSETS_REPORT
+    COST_REPORT
+}
+
+enum ReportGranularityType {
+    DAILY
+    WEEKLY
+    MONTHLY
+}
+
+enum ReportType {
+    CSV
+    PDF
+}
+
+enum ReportDefinitionFilterType {
+    PROVIDER
+    ACCOUNT
+    REGION
+    AZ
+    CATEGORY
+    PRODUCT
+    CUSTOMER
+    PERSPECTIVE
+    PERSPECTIVE_ENTITY
+    PERSPECTIVE_CATEGORY
+    ORGANIZATIONAL_PERSPECTIVE
+}
+
+enum ReportDefinitionConditionOperator {
+    IS
+    IS_NOT
+    CONTAINS
+    NOT_CONTAINS
+    IN
+    NOT_IN
+}
+
+enum PredictionType {
+    MOVING_AVERAGE
+    ARIMA
+    UNKNOWN
+}
+
+enum Condition {
+    EVERY
+    NONE
+    SOME
+}
+
+enum CloudProvider {
+    AWS
+    GCP
+    DO
+    AZURE
+    ALC
+    TCC
+    HUAWEI
+    HUAWEI_EU
+    DATABRICKS
+    ORACLE
+    DATADOG
+}
+
+enum IntegrationStatus {
+    ACTIVE
+    INACTIVE
+    ERROR
+    INITIALIZING
+    UNCONFIRMED
+    PENDING
+    CUR_ERROR
+}
+
+enum InstanceStatus {
+    READY
+    ERROR
+}
+
+enum InstanceState {
+    PENDING
+    INITIALIZING
+    RUNNING
+    STARTING
+    TERMINATING
+    TERMINATED
+    UPDATING
+    STOPPING
+    STOPPED
+    SHUTTING_DOWN
+    PROVISIONING
+    STAGING
+    REPAIRING
+    SUSPENDING
+    SUSPENDED
+    NEW
+    ACTIVE
+    OFF
+    ARCHIVE
+    DEALLOCATED
+    DEALLOCATING
+    CREATING
+}
+
+enum IntegrationMethod {
+    USER_IDENTITY
+    ADMIN_IDENTITY
+}
+
+enum JobStatus {
+    IN_PROGRESS
+    SUCCESS
+    ERROR
+    UNFINISHED
+    NOT_AVAILABLE
+}
+
+enum CurrencyUnit {
+    EUR
+    USD
+    SGD
+    VND
+}
+
+enum TagType {
+    AUTO_DISCOVERY
+    SERVICE_CATEGORY
+    USER_DEFINE
+    ACCOUNT
+    LINE_ITEM
+}
+
+enum ResourceCategoryType {
+    CLOUD_RESOURCE
+    CLOUD_COST
+    SYSTEM
+    RECOMMENDATION
+    RECOMMENDER_INSIGHT
+    METRICS
+    CUSTOM_RECOMMENDATION
+}
+
+enum ResourceDataPricingModeEnum {
+    ON_DEMAND
+    SPOT
+    RESERVED
+}
+
+enum ResourceDataState {
+    OUT_OF_SYNC
+    PENDING
+    RUNNING
+    STOPPING
+    STOPPED
+    PROCESSING
+    DELETED
+    SUSPENDING
+    SUSPENDED
+    UNKNOWN
+    FAILED
+    CANCELLED
+    ACTIVE
+    INACTIVE
+    DISABLED
+    ENABLED
+    BOUND
+    UNBOUND
+}
+
+enum ProductAssetType {
+    SHARED
+    DEDICATED
+    AUTO_RULE
+    RE_ALLOCATED
+    ALLOCATED
+}
+
+enum RecommendationPriority {
+    HIGH
+    MEDIUM
+    LOW
+}
+
+enum CloudRecommendationState {
+    ACTIVE
+    SUCCEEDED
+    FAILED
+    ACKNOWLEDGED
+    DISMISSED
+    UNKNOWN
+    CLAIMED
+}
+
+enum RecommendationState {
+    ACTIVE
+    DISMISSED
+    IMPLEMENTED
+    DEPRECATED
+    ERROR_PRONE
+    IMPLEMENTED_BY_AUTOMATION
+}
+
+enum PerformanceMetricsTypeEnum {
+    CPU_UTILIZATION
+    MEMORY_USAGE
+    NETWORK_IN
+    NETWORK_OUT
+    DISK_READ
+    DISK_WRITE
+    DISK_READ_OPS
+    DISK_WRITE_OPS
+    DISK_READ_BYTES
+    DISK_WRITE_BYTES
+    DISK_USED_PERCENT
+    DISK_THROUGHPUT
+    VOLUME_READ_BYTES
+    VOLUME_WRITE_BYTES
+    VOLUME_READ_IOPS
+    VOLUME_WRITE_IOPS
+    VOLUME_READ_IOPS_PERCENT
+    VOLUME_WRITE_IOPS_PERCENT
+    LOAD_BALANCER_PUBLIC_TRAFFIC_IN
+    LOAD_BALANCER_PUBLIC_TRAFFIC_OUT
+    RI_UTILIZATION
+    RI_COVERAGE
+    STORAGE_NUMBER_OF_OBJECT
+    STORAGE_S3_SIZE_BYTE
+    STORAGE_S3_GET_REQUEST
+    STORAGE_S3_PUT_REQUEST
+    STORAGE_ALC_OSS_USER_STORAGE_UTILIZATION
+    STORAGE_ALC_OSS_USER_INTERNET_TX
+    STORAGE_ALC_OSS_BUCKET_STORAGE_UTILIZATION
+    STORAGE_ALC_OSS_BUCKET_INTERNET_OUTBOUND
+    DYNAMO_DB_SUCCESSFULL_REQUEST_LATENCY
+    DYNAMO_DB_CONSUMED_READ_CAPACITY_UNITS
+    DYNAMO_DB_CONSUMED_WRITE_CAPACITY_UNITS
+    DYNAMO_DB_READ_THROTTLE_EVENTS
+    DYNAMO_DB_WRITE_THROTTLE_EVENTS
+    DYNAMO_DB_READ_WRITE_CAPACITY
+    DYNAMO_DB_USAGE_READ_CAPACITY_METRICS
+    DYNAMO_DB_USAGE_WRITE_CAPACITY_METRICS
+    CDN_AWS_CLOUDFRONT_DISTRIBUTION_REQUEST_METRIC
+    CDN_AWS_CLOUDFRONT_DISTRIBUTION_BYTES_UPLOADED_METRIC
+    CDN_AWS_CLOUDFRONT_DISTRIBUTION_BYTES_DOWNLOADED_METRIC
+    CDN_AWS_CLOUDFRONT_DISTRIBUTION_TOTAL_ERROR_RATE_METRIC
+    CDN_AWS_CLOUDFRONT_DISTRIBUTION_4XX_ERROR_RATE_METRIC
+    CDN_AWS_CLOUDFRONT_DISTRIBUTION_5XX_ERROR_RATE_METRIC
+    LOAD_BALANCER_APPLICATION_AWS_PROCESSED_BYTES_METRIC
+    LOAD_BALANCER_APPLICATION_AWS_REQUEST_COUNT_METRIC
+    LOAD_BALANCER_NETWORK_AWS_PROCESSED_BYTES_METRIC
+    LOAD_BALANCER_GATEWAY_AWS_PROCESSED_BYTES_METRIC
+    LOAD_BALANCER_AZURE_BYTE_COUNT_METRIC
+    LOAD_BALANCER_GCP_REQUEST_BYTES_METRIC
+    LOAD_BALANCER_GCP_RESPONSE_BYTES_METRIC
+    RDS_AWS_CPU_UTILIZATION_METRIC
+    RDS_AWS_MEMORY_UTILIZATION_METRIC
+    RDS_AWS_FREEABLE_MEMORY_METRIC
+    RDS_AWS_NETWORK_RECEIVE_METRIC
+    RDS_AWS_NETWORK_TRANSMIT_METRIC
+    RDS_AWS_READ_IOPS_METRIC
+    RDS_AWS_WRITE_IOPS_METRIC
+    RDS_AWS_DATABASE_CONNECTIONS_METRIC
+    AWS_DEDICATED_HOST_CPU_UTILIZATION_METRIC
+    AWS_ROUTE_53_HEALTH_CHECK_METRIC
+    AZURE_STORAGE_USED_CAPACITY_METRIC
+    AZURE_STORAGE_BLOB_CAPACITY_METRIC
+    AZURE_STORAGE_BLOB_COUNT_METRIC
+    AZURE_STORAGE_BLOB_PROVISIONED_SIZE_METRIC
+    AZURE_STORAGE_CONTAINER_COUNT_METRIC
+    AZURE_STORAGE_INDEX_CAP_METRIC
+    AZURE_STORAGE_TRANSACTIONS_METRIC
+    AZURE_STORAGE_INGRESS_METRIC
+    AZURE_STORAGE_EGRESS_METRIC
+    AZURE_STORAGE_SUCCESS_SERVER_LATENCY_METRIC
+    AZURE_STORAGE_SUCCESS_E2E_LATENCY_METRIC
+    AZURE_STORAGE_AVAILABILITY_METRIC
+    AZURE_ACCOUNT_STORAGE_TRANSACTIONS_METRIC
+    AZURE_ACCOUNT_STORAGE_INGRESS_METRIC
+    AZURE_ACCOUNT_STORAGE_EGRESS_METRIC
+    AZURE_ACCOUNT_STORAGE_SUCCESS_SERVER_LATENCY_METRIC
+    AZURE_ACCOUNT_STORAGE_SUCCESS_E2E_LATENCY_METRIC
+    AZURE_ACCOUNT_STORAGE_AVAILABILITY_METRIC
+    ECS_CPU_UTILIZATION_METRIC
+    ECS_MEMORY_UTILIZATION_METRIC
+    NAT_GATEWAY_ACTIVE_CONNECTION_COUNT_METRIC
+    NAT_GATEWAY_BYTES_IN_FROM_DESTINATION_METRIC
+    NAT_GATEWAY_BYTES_OUT_TO_DESTINATION_METRIC
+    REDSHIFT_CPU_UTILIZATION_METRIC
+    REDSHIFT_PERCENTAGE_DISK_SPACE_USED_METRIC
+    REDSHIFT_READ_THROUGHPUT_METRIC
+    REDSHIFT_WRITE_THROUGHPUT_METRIC
+    K8S_NODE_CPU_UTILIZATION_METRIC
+    K8S_NODE_MEMORY_UTILIZATION_METRIC
+    GCP_CLOUD_STORAGE_REQUEST_COUNT_METRIC
+    ELASTICACHE_CPU_UTILIZATION_METRIC
+    ELASTICACHE_MEMORY_UTILIZATION_METRIC
+    ELASTICACHE_NETWORK_IN_METRIC
+    ELASTICACHE_NETWORK_OUT_METRIC
+    OPENSEARCH_CPU_UTILIZATION_METRIC
+    OPENSEARCH_MEMORY_UTILIZATION_METRIC
+    AZURE_APP_SERVICE_CPU_PERCENTAGE
+    AZURE_APP_SERVICE_MEMORY_PERCENTAGE
+    AZURE_SQL_CPU_UTILIZATION_METRIC
+    AZURE_SQL_READ_IOPS_METRIC
+    AZURE_SQL_WRITE_IOPS_METRIC
+    AZURE_SQL_NETWORK_RECEIVE_METRIC
+    AZURE_SQL_NETWORK_TRANSMIT_METRIC
+    AZURE_SQL_DATABASE_CONNECTIONS_METRIC
+    AZURE_SQL_MEMORY_UTILIZATION_METRIC
+    LOAD_BALANCER_AZURE_SNAT_CONNECTION_COUNT_METRIC
+    AWS_ELASTIC_BEANSTALK_CPU_UTILIZATION
+    AWS_ELASTIC_BEANSTALK_MEMORY_UTILIZATION
+    SYNAPSE_ANALYTICS_CPU_UTILIZATION_METRIC
+    SYNAPSE_ANALYTICS_DWU_UTILIZATION_METRIC
+    AZURE_CACHE_CPU_UTILIZATION_METRIC
+    AZURE_CACHE_CONNECTED_CLIENTS_METRIC
+    AZURE_CACHE_SERVER_LOAD_METRIC
+    MEMORYSTORE_CPU_UTILIZATION_METRIC
+    MEMORYSTORE_MEMORY_UTILIZATION_METRIC
+    LAMBDA_MEMORY_UTILIZATION_METRIC
+    GCF_MEMORY_UTILIZATION_METRIC
+    AZURE_FUNCTION_MEMORY_UTILIZATION_METRIC
+    SNOWFLAKE_WAREHOUSE_IDLE_METRIC
+    SNOWFLAKE_WAREHOUSE_LOAD_METRIC
+    DATABRICKS_CLUSTER_IDLE_MINUTES_METRIC
+    DATABRICKS_CLUSTER_UTILIZATION_METRIC
+}
+
+enum StatisticalTypeEnum {
+    ACCRUED_COST
+    ASSETS_COUNT
+    RUNNING_ASSETS_COUNT
+    POTENTIAL_SAVING
+    RECOMMENDS_COUNT
+    DRILLDOWN_COUNT
+    POTENTIAL_SAVING_CUSTOM
+}
+
+enum RecommendationType {
+    ASSET
+    ACCOUNT
+    LICENSING
+    APP_SERVICE
+}
+
+enum ThresholdType {
+    Idle
+    IdlePaaS
+    Underutilised
+    UnderutilizedIaaS
+    UnderutilizedPaaS
+    PurchasePlanning
+    BigQuery
+    AzureAppService
+    Spot
+}
+
+enum ContainerType {
+    EKS
+    AKS
+    GKE
+}
+
+enum IntegrationType {
+    MASTER
+    MEMBER
+}
+
+enum CommonServiceAllocationMode {
+    MANUAL
+    COST_SHARE
+}
+
+enum PricingMode {
+    ON_DEMAND
+    RESERVED
+}
+
+enum PerspectiveHealth {
+    HEALTHY
+    ALERTS
+    STOPPED
+}
+
+enum AnomalyType {
+    positive
+    negative
+}
+
+view ViewFinancialAllocation {
+    configId      Int
+    perspectiveId Int
+    name          String?
+    cost          Float
+    type          String
+    curency       String
+    date          DateTime
+
+    @@unique([configId, type])
+    @@map("view_financial_allocation")
+}
+
+model SkuRegionRecommendation {
+    id                Int           @id @unique @default(autoincrement())
+    cloudId           String
+    instanceType      String
+    resourceId        String?
+    resourceName      String
+    currentRegion     String
+    currentPrice      Float
+    recommendedRegion String
+    recommendedPrice  Float
+    savings           Float
+    savingsPercentage Float
+    provider          CloudProvider
+    serviceType       String?
+    orgId             Int
+    integrationId     Int?
+    integration       Integration?  @relation(fields: [integrationId], references: [id])
+    createdAt         DateTime      @default(now())
+    updatedAt         DateTime      @updatedAt
+
+    @@index([orgId])
+    @@index([integrationId])
+    @@map("sku_region_recommendation")
+}
+
+model SkuProviderRecommendation {
+    id                  Int           @id @unique @default(autoincrement())
+    cloudId             String
+    instanceType        String
+    resourceId          String?
+    resourceName        String
+    currentProvider     CloudProvider
+    currentPrice        Float
+    recommendedProvider CloudProvider
+    recommendedInstance String
+    recommendedPrice    Float
+    savings             Float
+    savingsPercentage   Float
+    serviceType         String?
+    orgId               Int
+    integrationId       Int?
+    integration         Integration?  @relation(fields: [integrationId], references: [id])
+    createdAt           DateTime      @default(now())
+    updatedAt           DateTime      @updatedAt
+
+    @@index([orgId])
+    @@index([integrationId])
+    @@map("sku_provider_recommendation")
+}
+
+model SkuPlatformRecommendation {
+    id                  Int           @id @unique @default(autoincrement())
+    cloudId             String
+    instanceType        String
+    resourceId          String?
+    resourceName        String
+    currentPlatform     String
+    currentPrice        Float
+    recommendedPlatform String
+    processor           String
+    recommendedPrice    Float
+    savings             Float
+    savingsPercentage   Float
+    provider            CloudProvider
+    serviceType         String?
+    orgId               Int
+    integrationId       Int?
+    integration         Integration?  @relation(fields: [integrationId], references: [id])
+    createdAt           DateTime      @default(now())
+    updatedAt           DateTime      @updatedAt
+
+    @@index([orgId])
+    @@index([integrationId])
+    @@map("sku_platform_recommendation")
+}
+
+model ResourceLevelAnomaly {
+    id                 Int         @id @default(autoincrement())
+    orgId              Int
+    provider           CloudProvider
+    identity           String
+    identityName       String?
+    integrationId      Int?
+    serviceName        String
+    resourceId         String
+    resourceName       String?
+    resourceCategory   String?
+    region             String?
+    zone               String?
+    resourceGroup      String?
+    pricingModel       String?
+    date               DateTime    @db.Date
+    actualCost         Float?
+    actualCostInUsd    Float?
+    currencyUnit       String?
+    usageQuantity      Float?
+    usageUnit          String?
+    standardDeviation  Float?
+    averageInUsd       Float?
+    averageUsage       Float?
+    forecast           Float?
+    impactCost         Float?
+    impactPercent      Float?
+    usageImpact        Float?
+    usageImpactPercent Float?
+    severity           String?
+    anomalyType        AnomalyType? @map("anomalyType")
+    productFamily      String?
+    usageType          String?
+    tags               Json?
+    createdAt          DateTime    @default(now())
+    updatedAt          DateTime    @default(now()) @updatedAt
+
+    @@unique([orgId, provider, identity, resourceId, serviceName, date])
+    @@index([orgId, date], name: "idx_resource_level_anomaly_org_date")
+    @@index([orgId, provider, date], name: "idx_resource_level_anomaly_org_provider_date")
+    @@index([orgId, provider, date, severity], name: "idx_resource_level_anomaly_org_provider_date_severity")
+    @@index([orgId, provider, date, anomalyType], name: "idx_resource_level_anomaly_org_provider_date_anomalytype")
+    @@index([orgId, provider, serviceName], name: "idx_resource_level_anomaly_org_provider_service")
+    @@index([orgId, provider, identity, date], name: "idx_resource_level_anomaly_org_provider_identity_date")
+    @@index([resourceId, serviceName], name: "idx_resource_level_anomaly_resource_service")
+    @@index([pricingModel], name: "idx_resource_level_anomaly_pricing_model")
+    @@map("resource_level_anomaly")
+}
+
+// New audit table for status changes
+model CostServiceStatusHistory {
+    id                   Int                @id @default(autoincrement())
+    costDailyByServiceId Int
+    costDailyByService   CostDailyByService @relation("CostServiceStatusHistoryToCostDailyByService", fields: [costDailyByServiceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    oldStatus            String
+    newStatus            String
+    reason               String
+    actorUserId          Int
+    actorUserName        String?
+    createdAt            DateTime           @default(now())
+
+    @@index([costDailyByServiceId, createdAt], name: "idx_cssh_cdbs_createdAt")
+    @@map("cost_service_status_history")
+}
+
+model CostOvertimeDaily {
+    cost     Float
+    currency String
+    date     DateTime @db.Date
+    orgId    Int
+    provider String
+
+    @@unique([orgId, provider, date, currency])
+    @@index([orgId, date])
+    @@index([provider])
+    @@map("cost_overtime_daily")
+}
+
+model CostOvertimeWeekly {
+    cost     Float
+    currency String
+    date     DateTime @db.Date
+    orgId    Int
+    provider String
+
+    @@unique([orgId, provider, date, currency])
+    @@index([orgId, date])
+    @@index([provider])
+    @@map("cost_overtime_weekly")
+}
+
+model CostOvertimeMonthly {
+    cost     Float
+    currency String
+    date     DateTime @db.Date
+    orgId    Int
+    provider String
+
+    @@unique([orgId, provider, date, currency])
+    @@index([orgId, date])
+    @@index([provider])
+    @@map("cost_overtime_monthly")
+}
+
+model CostOvertimePredDaily {
+    forecastCost Float
+    currency     String
+    date         DateTime @db.Date
+    orgId        Int
+    provider     String
+
+    @@unique([orgId, provider, date, currency])
+    @@index([orgId, date])
+    @@index([provider])
+    @@map("cost_overtime_pred_daily")
+}
+
+model AnomalyThresholdByTenant {
+    id                    Int      @id @default(autoincrement())
+    orgId                 Int      @unique
+    thresholdUsd          Decimal? @map("threshold_usd") @db.Decimal(10, 2)
+    thresholdPercentage   Decimal? @map("threshold_percentage") @db.Decimal(5, 2)
+    thresholdLogic        String   @default("OR") @map("threshold_logic") @db.VarChar(10)
+    isCustom              Boolean  @default(false) @map("is_custom")
+    calculatedAt          DateTime @default(now()) @map("calculated_at")
+    createdAt             DateTime @default(now()) @map("created_at")
+    updatedAt             DateTime @updatedAt @map("updated_at")
+
+    @@index([orgId], name: "idx_anomaly_threshold_orgid")
+    @@map("anomaly_threshold_by_tenant")
+}
+
+model CostDailyPredByService {
+    date           DateTime @db.Date
+    predictedCost  Decimal? @map("predicted_cost") @db.Decimal(18, 2)
+    serviceName    String   @map("service_name") @db.VarChar(255)
+    orgId          Int      @map("org_id")
+    predictedUsage Decimal? @map("predicted_usage") @db.Decimal(30, 2)
+    usageUnit      String?  @map("usage_unit") @db.VarChar(50)
+    isAnomaly      Boolean? @default(false) @map("isanomaly")
+    anomalyType    AnomalyType? @map("anomalyType")
+    aiInsights     String?  @map("ai_insights") @db.Text
+    description    String?  @db.Text
+    severity       String?  @db.VarChar(50)
+    standardDeviation Float? @map("standard_deviation")
+    lowerControlLimit Float?
+    upperControlLimit Float?
+    averageBaseline   Float? @map("average_baseline")
+    impactCost        Float? @map("impact_cost")
+    impactPercent     Float? @map("impact_percent")
+    averageUsage      Float? @map("average_usage")
+    usageImpact       Float? @map("usage_impact")
+    usageImpactPercent Float? @map("usage_impact_percent")
+    modelAccuracy     Float? @map("model_accuracy")
+    modelAccuracyUpdatedAt DateTime? @map("model_accuracy_updated_at")
+    potentialSaving   Float? @map("potential_saving")
+    createdAt      DateTime @default(now()) @map("createdat")
+    updatedAt      DateTime @default(now()) @map("updatedat")
+
+    @@id([orgId, serviceName, date])
+    @@map("cost_daily_pred_by_service")
+}
+
+model CostDailyByTenantPred {
+    id                Int      @id @unique @default(autoincrement())
+    orgId             Int
+    predictedCostInUsd Float?
+    // Standard Deviation calculated from historical predicted costs
+    standardDeviation Float?
+    lowerControlLimit Float?
+    upperControlLimit Float?
+    isAnomaly         Boolean?
+    anomalyType       AnomalyType? @map("anomalyType")
+    date              DateTime
+    // Sample size is the number of data points used to calculate the average
+    sampleSize        Int?
+    // Average predicted cost from historical data
+    averageInUsd      Float?
+    createdAt         DateTime @default(now())
+    updatedAt         DateTime @updatedAt
+
+    @@unique([orgId, date], name: "UQ_CostDailyByTenantPred_OrgId_Date")
+    @@map("cost_daily_by_tenant_pred")
+}
+
+model StoragePricing {
+  id            Int      @id @default(autoincrement())
+  provider      CloudProvider
+  
+  // Essential for recommendations
+  location      String   
+  storageClass  String   
+  pricePerUnit  Decimal  
+  unit          String   
+  usageType     String   
+  
+  // Tiered pricing support
+  startingRange String   
+  endingRange   String   
+  
+  // Context fields
+  productFamily String   
+  description   String   
+  
+  // Metadata
+  effectiveDate DateTime
+  
+  @@index([location, usageType])
+  @@map("storage_pricing")
+}
+
+model CostDailyByAccount {
+    id              Int         @id @default(autoincrement())
+    integrationId   Int
+    integration     Integration @relation("IntegrationToCostDailyByAccount", fields: [integrationId], references: [id])
+    date            DateTime
+    provider        String?
+    actualCost      Float?
+    actualCostInUsd Float?
+    currencyUnit    String?
+    forecast        Float?
+    forecastInUsd   Float?
+    createdAt       DateTime    @default(now())
+    updatedAt       DateTime    @updatedAt
+
+    @@unique([integrationId, date], name: "UQ_CostDailyByAccount_IntegrationId_Date")
+    @@index([integrationId, date])
+    @@map("cost_daily_by_account")
+}
+
+enum ChargebackPoolType {
+    COST
+    CREDIT
+}
+
+enum ChargebackPoolCategory {
+    DIRECT
+    SHARED
+    SYSTEM
+}
+
+model ChargebackPool {
+    id             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    orgId          Int
+    name           String                  @db.VarChar(128)
+    type           ChargebackPoolType
+    category       ChargebackPoolCategory
+    conditionsJson Json
+    isActive       Boolean                 @default(true)
+    isDeleted      Boolean                 @default(false)
+    createdBy      Int?
+    updatedBy      Int?
+    createdAt      DateTime                @default(now())
+    updatedAt      DateTime                @updatedAt
+    rules          ChargebackRule[]
+
+    @@index([orgId], map: "chargeback_pool_orgId_idx")
+    @@index([orgId, isDeleted], map: "chargeback_pool_orgId_isDeleted_idx")
+    @@index([updatedAt], map: "chargeback_pool_updatedAt_idx")
+    @@map("chargeback_pool")
+}
+
+model ChargebackRule {
+    id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+    orgId          Int
+    name           String         @db.VarChar(128)
+    sourcePoolId   String         @db.Uuid
+    sourcePool     ChargebackPool @relation(fields: [sourcePoolId], references: [id])
+    conditionsJson Json
+    priority       Int            @default(100)
+    isActive       Boolean        @default(true)
+    isDeleted      Boolean        @default(false)
+    createdBy      Int?
+    updatedBy      Int?
+    createdAt      DateTime       @default(now())
+    updatedAt      DateTime       @updatedAt
+
+    @@index([orgId, isDeleted], map: "chargeback_rule_orgId_isDeleted_idx")
+    @@index([sourcePoolId], map: "chargeback_rule_sourcePoolId_idx")
+    @@index([isActive], map: "chargeback_rule_isActive_idx")
+    @@map("chargeback_rule")
+}

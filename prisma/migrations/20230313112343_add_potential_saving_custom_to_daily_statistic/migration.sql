@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "StatisticalTypeEnum" ADD VALUE 'POTENTIAL_SAVING_CUSTOM';

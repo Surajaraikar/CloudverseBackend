@@ -1,0 +1,12 @@
+FROM node:16.15.0
+
+# Create app directory
+WORKDIR /app
+COPY package*.json /tmp/
+RUN cd /tmp && npm ci
+RUN cp -r /tmp/node_modules .
+
+COPY . .
+RUN npm run generate
+
+CMD ["npx", "ts-node", "manual-migrations/index.ts"]

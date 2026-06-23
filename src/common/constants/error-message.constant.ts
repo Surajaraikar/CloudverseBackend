@@ -1,0 +1,331 @@
+export const ErrorMessage = {
+  UNAUTHORIZED: 'Unauthorized!',
+  DATABASE_QUERY_ERROR: 'Database query error!',
+  USER_NOT_FOUND: 'User not found!',
+  PROVIDER_NOT_FOUND: 'Provider not found!',
+  USER_ALREADY_EXISTS: 'User already exists!',
+  INTEGRATION_ALREADY_EXISTS: 'Integration already exists!',
+  INTEGRATION_NOT_FOUND: 'Integration not found!',
+  INSTANCE_NOT_FOUND: 'Instance not found!',
+  VALIDATION_FAILED: 'Validation failed!',
+  AWS_REQUEST_HAS_EXPIRED: 'Request has expired',
+  PROVIDER_IS_NOT_AWS: 'Provider is not AWS!',
+  INVALID_PROVIDER: 'Invalid Provider!',
+  GCP_INTEGRATION_PROJECT_EXISTED:
+    'Integration of this project already existed!',
+  AWS_INTEGRATION_ACCOUNT_EXISTED:
+    'Integration of this account already existed!',
+  DO_INTEGRATION_ACCOUNT_EXISTED: 'Integration of this team already existed!',
+  AZURE_INTEGRATION_ACCOUNT_EXISTED:
+    'Integration of this subscription already existed!',
+  BILLING_NOT_ALLOWED: 'Billing permission is not allowed',
+  CE_NOT_ALLOWED: 'CE permission is not allowed',
+  SOMETHINGS_WRONG: "Something's wrong",
+  USER_DOES_NOT_EXISTS_IN_THE_ORG: 'User does not exist in the organization!',
+  AWS_NOT_CONNECTED: 'Integration is not connected!',
+  AWS_CREDENTIALS_FAILED: 'Failed to get AWS credentials!',
+  FAIL_TO_SYNC_AWS_CREDENTIALS: 'Failed to sync AWS credentails!',
+  FAIL_TO_GET_INSTANCES_FROM_AWS_PROVIDER:
+    'Failed to get instances from AWS provider',
+  AWS_ASSUME_ROLE_FAILED: 'Aws assume role failed!',
+  AWS_FAILED_TO_SYNC_INTEGRATION_ID: 'Failed to sync integration id --> ',
+  INVALID_ORGANIZATION: 'Invalid organization!',
+  INTEGRATION_NOT_CONNECTED:
+    'Integration is not connected! Please trigger check access!',
+  AWS_FAIL_TO_CREATE_INSTANCE: 'Failed to create AWS instance!',
+  AWS_FAIL_TO_DELETE_INSTANCE: 'Failed to delete AWS instance!',
+  AWS_FAIL_TO_DESCRIBE_INSTANCE: 'Failed to describe instance!',
+  AWS_FAIL_TO_START_INSTANCE: 'Failed to start instance!',
+  AWS_FAIL_TO_STOP_INSTANCE: 'Failed to stop instance!',
+  AWS_FAIL_TO_SYNC_INSTANCE: 'Failed to sync AWS instance!',
+  AWS_FAIL_TO_SYNC_NETWORK_INTERFACE: 'Failed to sync AWS Network Interface!',
+  AWS_FAIL_TO_SYNC_NAT_GATEWAY: 'Failed to sync AWS Nat Gateway!',
+  AWS_FAIL_TO_SYNC_SNAPSHOT: 'Failed to sync AWS Snapshot!',
+  AWS_FAIL_TO_SYNC_RESERVED_INSTANCE: 'Failed to sync AWS Reserved Instance!',
+  AWS_FAIL_TO_SYNC_SECURITY_GROUP: 'Failed to sync AWS Security Group!',
+  AWS_FAIL_TO_SYNC_SUBNET: 'Failed to sync AWS Subnet!',
+  AWS_FAIL_TO_SYNC_IMAGE: 'Failed to sync AWS Image!',
+  AWS_FAIL_TO_SYNC_HOST: 'Failed to sync AWS Host!',
+  AWS_FAIL_TO_SYNC_DYNAMODB_TABLE: 'Failed to sync AWS DynamoDB Table!',
+  AWS_FAIL_TO_SYNC_LOAD_BALANCER: 'Failed to sync AWS Load Balancer!',
+  AWS_FAIL_TO_GET_ALL_REGIONS: 'Failed to get all regions!',
+  AWS_FAIL_TO_SYNC_RDS_DB_CLUSTER: 'Failed to sync AWS RDS DB Cluster!',
+  AWS_FAIL_TO_SYNC_RDS_DB_INSTANCE: 'Failed to sync AWS RDS DB Instance!',
+  AWS_FAIL_TO_SYNC_RDS_DB_CLUSTER_PARAM_GROUP:
+    'Failed to sync AWS RDS DB Cluster Parameter Group!',
+  AWS_FAIL_TO_SYNC_RDS_DB_PARAM_GROUP:
+    'Failed to sync AWS RDS DB Parameter Group!',
+  AWS_FAIL_TO_SYNC_RDS_DB_SUBNET_GROUP:
+    'Failed to sync AWS RDS DB Subnet Group!',
+  AWS_FAIL_TO_SYNC_RDS_DB_SECURITY_GROUP:
+    'Failed to sync AWS RDS DB Security Group!',
+  AWS_FAIL_TO_SYNC_RDS_DB_SNAPSHOT: 'Failed to sync AWS RDS DB Snapshot!',
+  AWS_FAIL_TO_SYNC_RDS_EVENT_SUBSCRIPTION:
+    'Failed to sync AWS RDS Event Subscription!',
+  AWS_FAIL_TO_SYNC_RDS_DB_CLUSTER_SNAPSHOT:
+    'Failed to sync AWS RDS DB Cluster Snapshot!',
+  AWS_FAIL_TO_SYNC_RDS_DB_OPTION_GROUP:
+    'Failed to sync AWS RDS DB Option Group!',
+  AWS_FAIL_TO_SYNC_RDS_DB_RESERVED_INSTANCE:
+    'Failed to sync AWS RDS DB Reserved Instance!',
+  AWS_FAIL_TO_SYNC_FILE_SYSTEM: 'Failed to sync AWS File System!',
+  AWS_FAIL_TO_SYNC_MQ_BROKER: 'Failed to sync AWS MQ Broker!',
+  AWS_FAIL_TO_SYNC_MQ_CONFIGURATION: 'Failed to sync AWS MQ Configuration!',
+  AWS_FAIL_TO_SYNC_S3_BUCKET: 'Failed to sync AWS S3 Bucket!',
+  AWS_FAIL_TO_SYNC_GLACIER_VAULT: 'Failed to sync AWS S3 Glacier Vault!',
+  AWS_FAIL_TO_SYNC_HEALTH_CHECK: 'Failed to sync AWS Health Check!',
+  AWS_FAIL_TO_SYNC_HOSTED_ZONE: 'Failed to sync AWS Hosted Zone!',
+  AWS_FAIL_TO_SYNC_ROUTE53_RESOLVER_RULE:
+    'Failed to sync AWS Route53 Resolver Rule!',
+  AWS_FAIL_TO_SYNC_ROUTE53_RESOLVER_ENDPOINT:
+    'Failed to sync AWS Route53 Resolver Endpoint!',
+  AWS_FAIL_TO_SYNC_DOMAIN: 'Failed to sync AWS Domain!',
+  AWS_FAIL_TO_SYNC_LOAD_BALANCER_TARGET_GROUP:
+    'Failed to sync AWS LB Target Group!',
+  AWS_FAIL_TO_SYNC_ELASTIC_CACHE: 'Failed to sync AWS Elastic cache!',
+  AWS_FAIL_TO_SYNC_ELASTIC_CACHE_SNAPSHOT:
+    'Failed to sync AWS Elastic cache Snapshot!',
+  AWS_FAIL_TO_SYNC_ELASTIC_BEANSTALK_APPLICATION:
+    'Failed to sync AWS Elastic beanstalk application!',
+  AWS_FAIL_TO_SYNC_ELASTIC_BEANSTALK_VERSION:
+    'Failed to sync AWS Elastic beanstalk version!',
+  AWS_FAIL_TO_SYNC_ELASTIC_BEANSTALK_CONFIG_TEMPLATE:
+    'Failed to sync AWS Elastic beanstalk config template!',
+  AWS_FAIL_TO_SYNC_ELASTIC_BEANSTALK_ENV:
+    'Failed to sync AWS Elastic beanstalk Environment!',
+  AWS_FAIL_TO_SYNC_MEDIAPACKAGE_ORIGIN_ENDPOINT:
+    'Failed to sync AWS Mediapackage Origin Endpoint!',
+  AWS_FAIL_TO_SYNC_MEDIAPACKAGE_CHANNEL:
+    'Failed to sync AWS Mediapackage Channel!',
+  AWS_FAIL_TO_SYNC_MEDIAPACKAGE_PACKAGING_CONFIGURATION:
+    'Failed to sync AWS Mediapackage Packaging Configuration!',
+  AWS_FAIL_TO_SYNC_MEDIAPACKAGE_ASSET: 'Failed to sync AWS Mediapackage Asset!',
+  AWS_FAIL_TO_SYNC_MEDIAPACKAGE_PACKAGING_GROUP:
+    'Failed to sync AWS MediaPackage Packaging Group!',
+  AWS_FAIL_TO_SYNC_KUBERNETES_CLUSTER: 'Failed to sync AWS Kubernetes Cluster!',
+  AWS_FAIL_TO_SYNC_K8S_NAMESPACE: 'Failed to sync AWS K8s Namespace',
+  AWS_FAIL_TO_SYNC_K8S_POD: 'Failed to sync AWS K8s Pod',
+  GCP_INTEGRATION_NOT_CONNECTED:
+    'Integration is not connected! Looks like it does not have enough permissions!',
+  AWS_FAIL_TO_SYNC_KMS_ALIAS: 'Failed to sync AWS Kms Alias!',
+  AWS_FAIL_TO_SYNC_KMS_KEY: 'Failed to sync AWS Kms Key!',
+  AWS_FAIL_TO_SYNC_ECS_CLUSTER: 'Failed to sync AWS Ecs Cluster!',
+  AWS_FAIL_TO_SYNC_ECS_SERVICE: 'Failed to sync AWS Ecs Service!',
+  AWS_FAIL_TO_SYNC_ECS_TASK: 'Failed to sync AWS Ecs Task!',
+  AWS_FAIL_TO_SYNC_ECS_TASK_DEFINITION:
+    'Failed to sync AWS Ecs Task Definition!',
+  AWS_FAIL_TO_SYNC_ECS_CONTAINER_INSTANCE:
+    'Failed to sync AWS Ecs Container Instance!',
+  AWS_FAIL_TO_SYNC_API_GATEWAY_ACCOUNT:
+    'Failed to sync AWS API Gateway Account!',
+  AWS_FAIL_TO_SYNC_API_GATEWAY_API_KEY:
+    'Failed to sync AWS API Gateway API Key!',
+  AWS_FAIL_TO_SYNC_API_GATEWAY_DOMAIN_NAME:
+    'Failed to sync AWS API Gateway Domain Name!',
+  AWS_FAIL_TO_SYNC_API_GATEWAY_REST_API:
+    'Failed to sync AWS API Gateway REST API!',
+  AWS_FAIL_TO_SYNC_API_GATEWAY_STAGE: 'Failed to sync AWS API Gateway Stage!',
+  AWS_FAIL_TO_SYNC_API_GATEWAY_USAGE_PLAN:
+    'Failed to sync AWS API Gateway Usage Plan!',
+  AWS_DOCUMENT_DB_INSTANCE: 'Failed to sync AWS Document DB Instance!',
+  AWS_DOCUMENT_DB_CLUSTER: 'Failed to sync AWS Document DB Cluster!',
+  AWS_FAIL_TO_SYNC_K8S_PV: 'Failed to sync AWS K8s Persistent Volumes',
+  AWS_FAIL_TO_SYNC_K8S_PVC: 'Failed to sync AWS K8s Persistent Volumes Claim',
+  AWS_SECRET_MANAGER: 'Failed to sync AWS Secret Manager!',
+  GCP_FAIL_TO_CREATE_INSTANCE: 'Failed to create GCP instance!',
+  GCP_FAIL_TO_DELETE_INSTANCE: 'Failed to delete GCP instance!',
+  GCP_FAIL_TO_SYNC_INSTANCE: 'Failed to sync GCP instance!',
+  GCP_FAIL_TO_START_INSTANCE: 'Failed to start GCP instance!',
+  GCP_FAIL_TO_STOP_INSTANCE: 'Failed to start GCP instance!',
+  GCP_FAIL_TO_SYNC_FIREWALL: 'Failed to sync GCP Firewall!',
+  GCP_FAIL_TO_SYNC_SUBNET: 'Failed to sync GCP Subnet!',
+  GCP_FAIL_TO_SYNC_IMAGE: 'Failed to sync GCP Image!',
+  GCP_FAIL_TO_SYNC_GLOBAL_ADDRESS: 'Failed to sync GCP Global Address!',
+  GCP_FAIL_TO_SYNC_BIGQUERY_DATASET: 'Failed to sync GCP BigQuery Dataset',
+  GCP_FAIL_TO_SYNC_BIGQUERY_TABLE: 'Failed to sync GCP BigQuery Table',
+  GCP_FAIL_TO_SYNC_OBJECT_STORAGE: 'Failed to sync GCP Object Storage',
+  GCP_FAIL_TO_SYNC_BUCKET: 'Failed to sync GCP Bucket',
+  GCP_FAIL_TO_SQL_DATABASE: 'Failed to sync GCP SQL Database',
+  GCP_FAIL_TO_RDS_INSTANCE: 'Failed to sync GCP RDS Instance',
+  GCP_FAIL_TO_SQL_USER: 'Failed to sync GCP SQL User',
+  GCP_FAIL_TO_PUB_SUB: 'Failed to sync GCP Pub Sub',
+  GCP_FAIL_TO_BACKEND: 'Failed to sync GCP Backend',
+  GCP_FAIL_TO_SYNC_K8S_CLUSTER: 'Failed to sync GCP K8s Cluster',
+  GCP_FAIL_TO_SYNC_K8S_PV: 'Failed to sync GCP K8s Persistent Volumes',
+  GCP_FAIL_TO_SYNC_K8S_PVC: 'Failed to sync GCP K8s Persistent Volumes Claim',
+  GCP_FAIL_TO_SYNC_K8S_NODE: 'Failed to sync GCP K8s Node',
+  GCP_FAIL_TO_SYNC_K8S_NAMESPACE: 'Failed to sync GCP K8s Namespace',
+  GCP_FAIL_TO_SYNC_K8S_POD: 'Failed to sync GCP K8s Pod',
+  DO_FAIL_TO_CREATE_INSTANCE: 'Failed to create AWS instance!',
+  DO_FAIL_TO_SYNC_INSTANCE: 'Failed to sync DO instance!',
+  DO_FAILED_TO_SYNC_INTEGRATION_ID:
+    'Failed to sync integration Digital Ocean id --> ',
+  DO_FAIL_TO_CREATE_INTEGRATION_ACCESS_TYPE:
+    'Failed to create integration! Please check your type credentials!',
+  DO_CREDENTIALS_FAILED:
+    'Failed to get DO credentials! Please check your integration!',
+  DO_PERSONAL_TOKEN_INVALID: 'Your personal token invalid!',
+  DO_FAIL_TO_SYNC_ELASTICIP: 'Failed to sync DO ElasticIp!',
+  DO_FAIL_TO_SYNC_REGION: 'Failed to sync DO Regions!',
+  DO_FAIL_TO_SYNC_VOLUME: 'Failed to sync DO Volumes!',
+  DO_FAIL_TO_SYNC_NETWORK: 'Failed to sync DO Networks!',
+  DO_FAIL_TO_SYNC_SNAPSHOT: 'Failed to sync DO Snapshot!',
+  DO_FAIL_TO_SYNC_FIREWALL: 'Failed to sync DO Firewall!',
+  DO_FAIL_TO_SYNC_IMAGE: 'Failed to sync DO Images!',
+  DO_FAIL_TO_SYNC_DATABASE: 'Failed to sync DO Database!',
+  DO_FAIL_TO_CREATE_TAG: 'Failed to create DO Tag!',
+  DO_FAIL_TO_SYNC_APPLICATION: 'Failed to sync DO Application!',
+  DO_FAIL_TO_SYNC_DATABASE_CLUSTER: 'Failed to sync DO Database Cluster!',
+  DO_FAIL_TO_TAG_RESOURCE: 'Failed to tag DO Resource!',
+  DO_FAIL_TO_SYNC_LOAD_BALANCER: 'Failed to sync DO Load Balancer!',
+  DO_FAIL_TO_SYNC_DATABASE_CONNECTION_POOL:
+    'Failed to sync DO Database Connection Pool!',
+  AZURE_CREDENTIALS_FAILED:
+    'Failed to get AZURE credentials! Please check your integration!',
+  AZURE_FAIL_TO_CREATE_INTEGRATION_ACCESS_TYPE: 'Failed to create integration!',
+  AZURE_FAIL_TO_SYNC_INSTANCE: 'Failed to sync AZURE instance!',
+  AZURE_FAIL_TO_SYNC_HOST: 'Failed to sync AZURE Host!',
+  AZURE_FAIL_TO_SYNC_IMAGE: 'Failed to sync AZURE Image!',
+  AZURE_FAIL_TO_SYNC_NETWORK_INTERFACE:
+    'Failed to sync AZURE Network Interface!',
+  AZURE_FAIL_TO_SYNC_RESERVED_INSTANCE:
+    'Failed to sync AZURE Reserved Instance!',
+  AZURE_FAIL_TO_QUERY_RESOURCE_GROUP: 'Failed to quey AZURE Resource Group!',
+  AZURE_FAIL_TO_SYNC_RESOURCES: 'Failed to sync AZURE Resources!',
+  AZURE_FAIL_TO_FETCH_RESOURCE_GROUP: 'Failed to fetch AZURE Resource Group!',
+  AZURE_FAIL_TO_SYNC_SECURITY_GROUP: 'Failed to sync AZURE Security Group!',
+  AZURE_FAIL_TO_SYNC_LOAD_BALANCER: 'Failed to sync AZURE Load Balancer!',
+  AZURE_FAIL_TO_SYNC_SNAPSHOT: 'Failed to sync AZURE Snapshot!',
+  AZURE_FAIL_TO_SYNC_SUBNET: 'Failed to sync AZURE Subnet!',
+  AZURE_FAIL_TO_SYNC_MARIADB: 'Failed to sync AZURE Database for MariaDB!',
+  AZURE_FAIL_TO_SYNC_SQL_DATABASE: 'Failed to sync AZURE SQL Database!',
+  AZURE_FAIL_TO_SYNC_SQL_MANAGE_INSTANCE:
+    'Failed to sync AZURE SQL Managed Instance!',
+  AZURE_FAIL_TO_SYNC_SQL_VM: 'Failed to sync AZURE SQL Virtual Machine!',
+  AZURE_FAIL_TO_SYNC_MYSQL: 'Failed to sync AZURE Database for MySQL!',
+  AZURE_FAIL_TO_SYNC_POSTGRESQL:
+    'Failed to sync AZURE Database for PostgreSQL!',
+  AZURE_FAIL_TO_SYNC_COSMOSDB: 'Failed to sync AZURE CosmosDB!',
+  AZURE_FAIL_TO_SYNC_CASSANDRA: 'Failed to sync AZURE Apache Cassandra!',
+  AZURE_FAIL_TO_SYNC_ACCOUNT_STORAGE: 'Failed to sync AZURE Account Storage!',
+  AZURE_FAIL_TO_SYNC_BLOB_STORAGE: 'Failed to sync AZURE Blob Storage!',
+  AZURE_FAIL_TO_SYNC_BLOB_SERVICE_STORAGE:
+    'Failed to sync AZURE Blob Service Storage!',
+  AZURE_FAIL_TO_SYNC_TABLE_STORAGE: 'Failed to sync AZURE Table Storage!',
+  AZURE_FAIL_TO_SYNC_FIREWALL: 'Failed to sync AZURE Firewall!',
+  AZURE_FAIL_TO_SYNC_REDIS_CACHE: 'Failed to sync AZURE Redis Cache!',
+  AZURE_FAIL_TO_SYNC_FILE: 'Failed to sync AZURE File Share!',
+  AZURE_FAIL_TO_SYNC_DNS_ZONE: 'Failed to sync AZURE DNS Zone!',
+  AZURE_FAIL_TO_SYNC_PRIVATE_DNS_ZONE: 'Failed to sync AZURE Private DNS Zone!',
+  AZURE_FAIL_TO_SYNC_DATA_SHARE: 'Failed to sync AZURE Data Share!',
+  AZURE_FAIL_TO_SYNC_WEB_APPLICATION_FIREWALL: 'Failed to sync AZURE Firewall!',
+  AZURE_FAIL_TO_SYNC_AKS_CLUSTER: 'Failed to sync AZURE AKS Cluster!',
+  HUAWEI_FAIL_TO_SYNC_INSTANCE: 'Failed to sync HUAWEI instances!',
+  HUAWEI_FAIL_TO_SYNC_DAILY_COST: 'Failed to sync HUAWEI daily cost!',
+  HUAWEI_FAIL_TO_SYNC_MONTHLY_COST: 'Failed to sync HUAWEI monthly cost!',
+  HUAWEI_FAIL_TO_SYNC_VOLUME: 'Failed to sync HUAWEI volumes!',
+  HUAWEI_FAIL_TO_SYNC_NETWORK: 'Failed to sync HUAWEI VPCs!',
+  HUAWEI_FAIL_TO_SYNC_ELASTIC_IPS: 'Failed to sync HUAWEI Elastic IPs!',
+  HUAWEI_FAIL_TO_SYNC_BALANCER_ELASTIC_IPS:
+    'Failed to sync HUAWEI Balancer Elastic IPs!',
+  HUAWEI_FAIL_TO_SYNC_RDS: 'Failed to sync HUAWEI rds!',
+  HUAWEI_FAIL_TO_SYNC_CASSANDRA_DB: 'Failed to sync HUAWEI CassandraDB!',
+  HUAWEI_FAIL_TO_SYNC_INFLUX_DB: 'Failed to sync HUAWEI InfluxDB!',
+  HUAWEI_FAIL_TO_SYNC_MONGO_DB: 'Failed to sync HUAWEI MongoDB!',
+  HUAWEI_FAIL_TO_SYNC_REDIS: 'Failed to sync HUAWEI Redis!',
+  HUAWEI_FAIL_TO_SYNC_DDS: 'Failed to sync HUAWEI Document Database Service!',
+  HUAWEI_FAIL_TO_SYNC_OSS: 'Failed to sync HUAWEI Object Storage Service!',
+  HUAWEI_FAIL_TO_SYNC_FILE_STORAGE: 'Failed to sync HUAWEI file storage!',
+  HUAWEI_FAIL_TO_SYNC_SECURITY_GROUP: 'Failed to sync HUAWEI Security Group!',
+  HUAWEI_FAIL_TO_SYNC_IMAGE: 'Failed to sync HUAWEI Image!',
+  HUAWEI_FAIL_TO_SYNC_SUBNET: 'Failed to sync HUAWEI Subnet!',
+  HUAWEI_FAIL_TO_SYNC_GAUSSDB: 'Failed to sync HUAWEI Gaussdb!',
+  HUAWEI_FAIL_TO_SYNC_UGO_MIGRATION:
+    'Failed to sync HUAWEI UGO Migration Project!',
+  HUAWEI_FAIL_TO_SYNC_UGO_EVALUATION:
+    'Failed to sync HUAWEI UGO Evaluation Project!',
+  HUAWEI_FAIL_TO_SYNC_DNS_PRIVATE: 'Failed to sync HUAWEI DNS Private!',
+  HUAWEI_FAIL_TO_SYNC_DNS_PUBLIC: 'Failed to sync HUAWEI DNS Public!',
+  HUAWEI_FAIL_TO_SYNC_FIREWALL: 'Failed to sync HUAWEI Firewall!',
+  HUAWEI_FAIL_TO_SYNC_WEB_APPLICATION_FIREWALL:
+    'Failed to sync HUAWEI Web Application Firewall!',
+  ALC_FAILED_TO_SYNC_INTEGRATION_ID:
+    'ALIBABA failed to sync integration id --> ',
+  ALC_FAILED_TO_SYNC_INSTANCE: 'Failed to sync ALIBABA Instance',
+  ALC_FAILED_TO_SYNC_RESERVED_INSTANCE:
+    'Failed to sync ALIBABA Reserved Instance',
+  ALC_FAILED_TO_SYNC_IMAGE: 'Failed to sync ALIBABA Image',
+  ALC_FAILED_TO_SYNC_HOST: 'Failed to sync ALIBABA Host',
+  ALC_FAILED_TO_SYNC_NETWORK_INTERFACE:
+    'Failed to sync ALIBABA Network Interface',
+  ALC_FAILED_TO_SYNC_SECURITY_GROUP: 'Failed to sync ALIBABA Security Group',
+  ALC_FAILED_TO_SYNC_SNAPSHOT: 'Failed to sync ALIBABA Snapshot',
+  ALC_FAILED_TO_SYNC_NETWORK: 'Failed to sync ALIBABA Network',
+  ALC_FAILED_TO_SYNC_VOLUME: 'Failed to sync ALIBABA Volume',
+  ALC_FAILED_TO_SYNC_LOAD_BALANCER: 'Failed to sync ALIBABA Load Balancer',
+  ALC_FAILED_TO_SYNC_LOAD_BALANCER_APPLICATION:
+    'Failed to sync ALIBABA Load Balancer Application',
+  ALC_FAILED_TO_SYNC_LOAD_BALANCER_NETWORK:
+    'Failed to sync ALIBABA Load Balancer Network',
+  ALC_FAILED_TO_SYNC_STORAGE_OBJECT: 'Failed to sync ALIBABA Object Storage',
+  ALC_FAILED_TO_SYNC_POLAR_CLUSTER: 'Failed to sync ALIBABA Polar DB Cluster',
+  ALC_FAILED_TO_SYNC_POLAR_DB: 'Failed to sync ALIBABA Polar DB',
+  ALC_FAILED_TO_SYNC_DB_INSTANCE: 'Failed to sync ALIBABA Instance DB',
+  TENCENT_CREDENTIALS_FAILED:
+    'Failed to get TENCENT credentials! Please check your integration!',
+  TENCENT_FAIL_TO_CREATE_INTEGRATION_ACCESS_TYPE:
+    'Failed to create integration!',
+  TENCENT_FAIL_TO_SYNC_INSTANCE: 'Failed to sync TENCENT instance!',
+  TENCENT_FAIL_TO_SYNC_HOST: 'Failed to sync TENCENT Host!',
+  TENCENT_FAIL_TO_SYNC_IMAGE: 'Failed to sync TENCENT Image!',
+  TENCENT_FAIL_TO_SYNC_VOLUME: 'Failed to sync TENCENT Volume!',
+  TENCENT_FAIL_TO_SYNC_NETWORK: 'Failed to sync TENCENT Network!',
+  TENCENT_FAIL_TO_SYNC_NETWORK_INTERFACE:
+    'Failed to sync TENCENT Network Interface!',
+  TENCENT_FAIL_TO_SYNC_SPOT_INSTANCE: 'Failed to sync TENCENT Spot Instance!',
+  TENCENT_FAIL_TO_SYNC_RESERVED_INSTANCE:
+    'Failed to sync TENCENT Reserved Instance!',
+  TENCENT_FAIL_TO_SYNC_SECURITY_GROUP: 'Failed to sync TENCENT Security Group!',
+  TENCENT_FAIL_TO_SYNC_LOAD_BALANCER: 'Failed to sync TENCENT Load Balancer!',
+  TENCENT_FAIL_TO_SYNC_SNAPSHOT: 'Failed to sync TENCENT Snapshot!',
+  TENCENT_FAIL_TO_SYNC_SUBNET: 'Failed to sync TENCENT Subnet!',
+  TENCENT_FAIL_TO_SYNC_FIREWALL: 'Failed to sync TENCENT Firewall!',
+  TENCENT_FAIL_TO_SYNC_ELASTICIP: 'Failed to sync TENCENT ElasticIp!',
+  TENCENT_FAIL_TO_SYNC_OBJECT_STORAGE: 'Failed to sync TENCENT Object Storage!',
+  TENCENT_FAIL_TO_SYNC_RDS_INSTANCE: 'Failed to sync TENCENT Rds Instance!',
+  TENCENT_FAIL_TO_SYNC_RDS_CYNOSDB_INSTANCE:
+    'Failed to sync TENCENT Rds CynosDb Instance!',
+  TENCENT_FAIL_TO_SYNC_RDS_CLUSTER: 'Failed to sync TENCENT Rds Cluster!',
+  TENCENT_FAIL_TO_SYNC_MARIADB: 'Failed to sync TENCENT MariaDB',
+  TENCENT_FAIL_TO_SYNC_MYSQLDB: 'Failed to sync TENCENT MysqlDB',
+  JOB_NOT_FOUND: 'Job not found!',
+  INVALID_PRIVATE_KEY: 'Invalid private key',
+  FAIL_TO_FETCH_IP2LOCALTION: 'Failed to get localtion in ip2localtion!',
+  INVALID_CREDENTIALS: 'Invalid credentials!',
+  ASSETS_DOES_NOT_EXIST_IN_ORG: 'Assets does not exist in org!',
+  INVALID_MARK_SHARED_RESOURCE: 'Invalid mark shared resources!',
+  RESOURCE_DATA_NOT_FOUND: 'Resource not found!',
+  CLUSTER_NODE_NOT_FOUND: 'Node not found!',
+  CLUSTER_NOT_FOUND: 'Cluster not found!',
+  PrismaVersion_NOT_FOUND: 'Cluster not found!',
+  PV_NOT_FOUND: 'Persistent Volume not found!',
+  PVC_NOT_FOUND: 'Persistent Volume Claim not found!',
+  INVALID_TIME_RANGE: 'Invalid time range!',
+  FAIL_TO_GET_GCP_PROJECTS_LIST: `Looks like you haven't run the script yet. Please try again`,
+  DATABASE_QUERY_NO_DATA: 'Database query no data',
+  INVALID_SAVINGS_ALLOCATION: 'Current month still not finished',
+  INVALID_APPLY_SAVINGS_ALLOCATION:
+    'Failed to apply savings allocation. The valid period to apply is before the 16th of each month',
+  FAILED_TO_APPLY_SAVINGS_ALLOCATION: 'Failed to apply savings allocation',
+  INVALID_PERIOD_FOR_SAVINGS_ALLOCATION:
+    'Failed to apply savings allocation. Invalid period',
+  FAILED_TO_DELETE_SAVINGS_ALLOCATION: 'Failed to delete savings allocation',
+  ORGANIZATION_INACTIVE: 'Organization is inactive!',
+  AWS_API_UNAVAILABLE: 'AWS API is unavailable!',
+}
+
+export const GcpErrorMessage = {
+  PROJECT_NOT_FOUND: 'Project not found!',
+  CE_PERMISSION_DENIED:
+    'Permission viewing CE instances in this project denied!',
+}

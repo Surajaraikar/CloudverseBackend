@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "PerformanceMetricsTypeEnum" ADD VALUE 'GCP_CLOUD_STORAGE_REQUEST_COUNT_METRIC';

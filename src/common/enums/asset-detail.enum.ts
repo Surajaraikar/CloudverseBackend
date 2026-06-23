@@ -1,0 +1,4 @@
+export enum GCP_FIREWALL_ENUM {
+  INGRESS = 'INGRESS',
+  EGRESS = 'EGRESS',
+}

@@ -1,0 +1,17 @@
+import { Field } from '@nestjs/graphql';
+import { InputType } from '@nestjs/graphql';
+import { ResourceMetrics5mWhereUniqueInput } from './resource-metrics-5-m-where-unique.input';
+import { Type } from 'class-transformer';
+import { ResourceMetrics5mCreateWithoutRegionInput } from './resource-metrics-5-m-create-without-region.input';
+
+@InputType()
+export class ResourceMetrics5mCreateOrConnectWithoutRegionInput {
+
+    @Field(() => ResourceMetrics5mWhereUniqueInput, {nullable:false})
+    @Type(() => ResourceMetrics5mWhereUniqueInput)
+    where!: ResourceMetrics5mWhereUniqueInput;
+
+    @Field(() => ResourceMetrics5mCreateWithoutRegionInput, {nullable:false})
+    @Type(() => ResourceMetrics5mCreateWithoutRegionInput)
+    create!: ResourceMetrics5mCreateWithoutRegionInput;
+}

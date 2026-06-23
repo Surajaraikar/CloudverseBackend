@@ -1,0 +1,14 @@
+{
+  "docwriter.hotkey.mac": "⌥ + .",
+  "files.watcherExclude": {
+    "**/dist/**": true,
+    "src/modules/system/instance-type/price/**": true
+  },
+  "cSpell.words": [
+    "rmse"
+  ],
+  "sonarlint.connectedMode.project": {
+    "connectionId": "https-sonarq-cloudverse-ai-",
+    "projectKey": "cloud-provider-driver"
+  }
+}

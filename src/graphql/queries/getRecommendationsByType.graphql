@@ -1,0 +1,10 @@
+query GetRecommendationsByType($provider: CloudProvider, $category: RECOMMENDATION_CATEGORY_RESOURCE) {
+  getRecommendationsByType(provider: $provider, category: $category) {
+    label
+    value
+    potentialSavings
+    currentSpend
+    optimizedSpend
+    currencyUnit
+  }
+} 

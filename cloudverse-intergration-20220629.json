@@ -1,0 +1,551 @@
+{
+  "Parameters": {
+    "IntegrationName": {
+      "Description": "The Cloudverse integration name.",
+      "MinLength": "5",
+      "Type": "String"
+    },
+    "CloudverseID": {
+      "Description": "The Cloudverse integration ID to sync your account. Do not change or share this.",
+      "MinLength": "1",
+      "Type": "String"
+    },
+    "CloudverseHandshakeID": {
+      "Description": "The Cloudverse external ID to authenticate your account. Do not change or share this.",
+      "MinLength": "1",
+      "Type": "String"
+    },
+    "CloudverseIamRole": {
+      "Description": "The Cloudverse iam role which has permission to your account.",
+      "MinLength": "1",
+      "Type": "String"
+    },
+    "CloudversePingbackArn": {
+      "Description": "The arn used to communicate back to Cloudverse.",
+      "MinLength": "1",
+      "Type": "String"
+    },
+    "CloudverseDomain": {
+      "Description": "The Cloudverse domain.",
+      "MinLength": "1",
+      "Type": "String"
+    }
+  },
+  "Resources": {
+    "CrossAccountRole": {
+      "Type": "AWS::IAM::Role",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Ref": "CloudverseIamRole"
+                }
+              },
+              "Action": [
+                "sts:AssumeRole"
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "sts:ExternalId": {
+                    "Ref": "CloudverseHandshakeID"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/job-function/ViewOnlyAccess"
+        ],
+        "Path": "/",
+        "Policies": [
+          {
+            "PolicyName": "root",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Action": [
+                    "aws-portal:View*",
+                    "budgets:Describe*",
+                    "budgets:View*",
+                    "ce:*",
+                    "cur:Describe*",
+                    "pricing:*",
+                    "organizations:Describe*",
+                    "organizations:List*",
+                    "savingsplans:Describe*"
+                  ],
+                  "Resource": "*",
+                  "Effect": "Allow",
+                  "Sid": "CloudverseBillingReadOnly"
+                }
+              ]
+            }
+          },
+          {
+            "PolicyName": "CloudverseCloudWatchMetricsReadOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Action": [
+                    "aws-portal:View*",
+                    "budgets:Describe*",
+                    "budgets:View*",
+                    "ce:Get*",
+                    "ce:Describe*",
+                    "ce:List*",
+                    "cur:Describe*",
+                    "pricing:*",
+                    "organizations:Describe*",
+                    "organizations:List*",
+                    "savingsplans:Describe*"
+                  ],
+                  "Resource": "*",
+                  "Effect": "Allow",
+                  "Sid": "CloudverseBillingReadOnly"
+                },
+                {
+                  "Action": [
+                    "logs:List*",
+                    "logs:Describe*",
+                    "logs:StartQuery",
+                    "logs:StopQuery",
+                    "logs:Filter*",
+                    "logs:Get*"
+                  ],
+                  "Resource": "arn:aws:logs:*:*:log-group:/aws/containerinsights/*",
+                  "Effect": "Allow",
+                  "Sid": "CloudverseContainerInsightsReadOnly"
+                },
+                {
+                  "Action": [
+                    "logs:GetQueryResults",
+                    "logs:DescribeLogGroups"
+                  ],
+                  "Resource": "arn:aws:logs:*:*:log-group::log-stream:*",
+                  "Effect": "Allow",
+                  "Sid": "CloudverseContainerInsightsLogStream"
+                },
+                {
+                  "Action": [
+                    "autoscaling:Describe*",
+                    "cloudwatch:Describe*",
+                    "cloudwatch:Get*",
+                    "cloudwatch:List*"
+                  ],
+                  "Resource": "*",
+                  "Effect": "Allow",
+                  "Sid": "CloudverseContainerMetricsAccess"
+                }
+              ]
+            }
+          },
+          {
+            "PolicyName": "CloudverseAdditionalResourceReadOnly",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Resource": "*",
+                  "Action": [
+                    "a4b:List*",
+                    "a4b:Search*",
+                    "access-analyzer:ListAnalyzedResources",
+                    "access-analyzer:ListAnalyzers",
+                    "access-analyzer:ListArchiveRules",
+                    "access-analyzer:ListFindings",
+                    "access-analyzer:ListTagsForResource",
+                    "acm:Describe*",
+                    "acm:List*",
+                    "acm-pca:Describe*",
+                    "acm-pca:List*",
+                    "amplify:ListApps",
+                    "amplify:ListBranches",
+                    "amplify:ListDomainAssociations",
+                    "amplify:ListJobs",
+                    "application-autoscaling:Describe*",
+                    "applicationinsights:Describe*",
+                    "applicationinsights:List*",
+                    "appmesh:Describe*",
+                    "appmesh:List*",
+                    "appstream:Describe*",
+                    "appstream:List*",
+                    "appsync:List*",
+                    "autoscaling-plans:Describe*",
+                    "athena:Batch*",
+                    "aws-portal:View*",
+                    "backup:Describe*",
+                    "backup:List*",
+                    "batch:List*",
+                    "batch:Describe*",
+                    "budgets:Describe*",
+                    "budgets:View*",
+                    "cassandra:Select",
+                    "ce:Get*",
+                    "chatbot:Describe*",
+                    "chime:List*",
+                    "chime:Retrieve*",
+                    "chime:Search*",
+                    "chime:Validate*",
+                    "cloud9:Describe*",
+                    "cloud9:List*",
+                    "clouddirectory:List*",
+                    "clouddirectory:BatchRead",
+                    "clouddirectory:LookupPolicy",
+                    "cloudformation:Describe*",
+                    "cloudformation:Detect*",
+                    "cloudformation:Estimate*",
+                    "cloudhsm:List*",
+                    "cloudhsm:Describe*",
+                    "cloudsearch:Describe*",
+                    "cloudtrail:Describe*",
+                    "cloudtrail:Get*",
+                    "cloudtrail:List*",
+                    "cloudwatch:Describe*",
+                    "cloudwatch:GetMetricData",
+                    "cloudwatch:GetDashboard",
+                    "cloudwatch:GetMetricStatistics",
+                    "cloudwatch:GetMetricStream",
+                    "codeartifact:DescribeDomain",
+                    "codeartifact:DescribePackageVersion",
+                    "codeartifact:DescribeRepository",
+                    "codeartifact:ListDomains",
+                    "codeartifact:ListPackages",
+                    "codeartifact:ListPackageVersionAssets",
+                    "codeartifact:ListPackageVersionDependencies",
+                    "codeartifact:ListPackageVersions",
+                    "codeartifact:ListRepositories",
+                    "codeartifact:ListRepositoriesInDomain",
+                    "codebuild:DescribeCodeCoverages",
+                    "codebuild:DescribeTestCases",
+                    "codebuild:Get*",
+                    "codebuild:List*",
+                    "codebuild:BatchGetBuilds",
+                    "codebuild:BatchGetProjects",
+                    "codecommit:Describe*",
+                    "codeguru-profiler:Describe*",
+                    "codeguru-profiler:List*",
+                    "codeguru-reviewer:Describe*",
+                    "codeguru-reviewer:List*",
+                    "codepipeline:List*",
+                    "codepipeline:Get*",
+                    "codestar:Describe*",
+                    "codestar-notifications:describeNotificationRule",
+                    "codestar-notifications:listEventTypes",
+                    "codestar-notifications:listNotificationRules",
+                    "codestar-notifications:listTagsForResource",
+                    "codestar-notifications:ListTargets",
+                    "compute-optimizer:DescribeRecommendationExportJobs",
+                    "compute-optimizer:GetAutoScalingGroupRecommendations",
+                    "compute-optimizer:GetEC2InstanceRecommendations",
+                    "compute-optimizer:GetEC2RecommendationProjectedMetrics",
+                    "compute-optimizer:GetEnrollmentStatus",
+                    "compute-optimizer:GetRecommendationSummaries",
+                    "cognito-identity:Describe*",
+                    "cognito-identity:List*",
+                    "cognito-identity:Lookup*",
+                    "cognito-sync:List*",
+                    "cognito-sync:Describe*",
+                    "cognito-sync:QueryRecords",
+                    "cognito-idp:AdminList*",
+                    "cognito-idp:Describe*",
+                    "config:Deliver*",
+                    "config:SelectResourceConfig",
+                    "connect:Describe*",
+                    "dataexchange:List*",
+                    "datasync:Describe*",
+                    "datasync:List*",
+                    "datapipeline:Describe*",
+                    "datapipeline:List*",
+                    "datapipeline:Validate*",
+                    "dax:Describe*",
+                    "dax:Query",
+                    "dax:Scan",
+                    "detective:List*",
+                    "discovery:Describe*",
+                    "dms:Describe*",
+                    "dms:Test*",
+                    "ds:Check*",
+                    "ds:Describe*",
+                    "ds:List*",
+                    "ds:Verify*",
+                    "dynamodb:Describe*",
+                    "dynamodb:List*",
+                    "ec2:Describe*",
+                    "ec2:GetCapacityReservationUsage",
+                    "ec2:GetEbsEncryptionByDefault",
+                    "ec2:SearchTransitGatewayRoutes",
+                    "ecr:BatchCheck*",
+                    "ecr:BatchGet*",
+                    "ecr:Describe*",
+                    "ecr:List*",
+                    "eks:DescribeCluster",
+                    "eks:DescribeUpdate",
+                    "eks:Describe*",
+                    "eks:ListClusters",
+                    "eks:ListUpdates",
+                    "eks:List*",
+                    "elasticache:List*",
+                    "elasticbeanstalk:Check*",
+                    "elasticbeanstalk:Describe*",
+                    "elasticbeanstalk:List*",
+                    "elasticbeanstalk:Request*",
+                    "elasticbeanstalk:Retrieve*",
+                    "elasticbeanstalk:Validate*",
+                    "elasticfilesystem:Describe*",
+                    "elasticloadbalancing:Describe*",
+                    "elasticmapreduce:Describe*",
+                    "elasticmapreduce:View*",
+                    "elastictranscoder:Read*",
+                    "elemental-appliances-software:List*",
+                    "es:Describe*",
+                    "es:List*",
+                    "es:ESHttpHead",
+                    "events:Describe*",
+                    "events:List*",
+                    "events:Test*",
+                    "firehose:Describe*",
+                    "fsx:Describe*",
+                    "fsx:List*",
+                    "freertos:Describe*",
+                    "freertos:List*",
+                    "gamelift:Describe*",
+                    "gamelift:RequestUploadCredentials",
+                    "gamelift:ResolveAlias",
+                    "gamelift:Search*",
+                    "glacier:Describe*",
+                    "globalaccelerator:Describe*",
+                    "globalaccelerator:List*",
+                    "glue:ListCrawlers",
+                    "glue:ListDevEndpoints",
+                    "glue:ListJobs",
+                    "glue:ListMLTransforms",
+                    "glue:ListTriggers",
+                    "glue:ListWorkflows",
+                    "guardduty:List*",
+                    "health:Describe*",
+                    "iam:Generate*",
+                    "iam:Get*",
+                    "iam:Simulate*",
+                    "imagebuilder:List*",
+                    "importexport:List*",
+                    "inspector:Describe*",
+                    "inspector:Preview*",
+                    "iot:Describe*",
+                    "iotanalytics:Describe*",
+                    "iotanalytics:List*",
+                    "iotanalytics:SampleChannelData",
+                    "iotsitewise:Describe*",
+                    "iotsitewise:List*",
+                    "kafka:Describe*",
+                    "kafka:List*",
+                    "kinesisanalytics:Describe*",
+                    "kinesisanalytics:Discover*",
+                    "kinesisanalytics:List*",
+                    "kinesisvideo:Describe*",
+                    "kinesisvideo:List*",
+                    "kinesis:Describe*",
+                    "kinesis:List*",
+                    "kms:Describe*",
+                    "kms:List*",
+                    "license-manager:List*",
+                    "logs:ListTagsLogGroup",
+                    "logs:TestMetricFilter",
+                    "mediaconvert:DescribeEndpoints",
+                    "mediaconvert:List*",
+                    "mediapackage:List*",
+                    "mediapackage:Describe*",
+                    "medialive:List*",
+                    "medialive:Describe*",
+                    "mediaconnect:List*",
+                    "mediaconnect:Describe*",
+                    "mediapackage-vod:List*",
+                    "mediapackage-vod:Describe*",
+                    "mediastore:List*",
+                    "mediastore:Describe*",
+                    "mediastoredata:List*",
+                    "mediastoredata:Describe*",
+                    "mediatailor:List*",
+                    "mediatailor:Describe*",
+                    "mgh:Describe*",
+                    "mgh:List*",
+                    "mobilehub:Describe*",
+                    "mobilehub:List*",
+                    "mobilehub:Verify*",
+                    "mobiletargeting:List*",
+                    "mq:Describe*",
+                    "mq:List*",
+                    "opsworks-cm:List*",
+                    "organizations:Describe*",
+                    "outposts:List*",
+                    "personalize:Describe*",
+                    "personalize:List*",
+                    "pi:DescribeDimensionKeys",
+                    "polly:SynthesizeSpeech",
+                    "qldb:ListLedgers",
+                    "qldb:DescribeLedger",
+                    "qldb:ListTagsForResource",
+                    "ram:List*",
+                    "rekognition:List*",
+                    "rekognition:Search*",
+                    "rds:List*",
+                    "redshift:Describe*",
+                    "redshift:View*",
+                    "resource-groups:Get*",
+                    "resource-groups:List*",
+                    "resource-groups:Search*",
+                    "robomaker:BatchDescribe*",
+                    "robomaker:Describe*",
+                    "robomaker:List*",
+                    "route53:Test*",
+                    "route53domains:Check*",
+                    "route53domains:Get*",
+                    "route53domains:View*",
+                    "s3:List*",
+                    "s3:GetBucketLocation",
+                    "s3:GetBucketTagging",
+                    "sagemaker:Search",
+                    "schemas:Describe*",
+                    "schemas:List*",
+                    "schemas:Search*",
+                    "sdb:Select*",
+                    "secretsmanager:List*",
+                    "secretsmanager:Describe*",
+                    "securityhub:Describe*",
+                    "securityhub:List*",
+                    "serverlessrepo:List*",
+                    "serverlessrepo:SearchApplications",
+                    "servicecatalog:Scan*",
+                    "servicecatalog:Search*",
+                    "servicecatalog:Describe*",
+                    "servicediscovery:Get*",
+                    "servicediscovery:List*",
+                    "servicequotas:GetAssociationForServiceQuotaTemplate",
+                    "servicequotas:GetAWSDefaultServiceQuota",
+                    "servicequotas:GetRequestedServiceQuotaChange",
+                    "servicequotas:GetServiceQuota",
+                    "servicequotas:GetServiceQuotaIncreaseRequestFromTemplate",
+                    "servicequotas:ListAWSDefaultServiceQuotas",
+                    "servicequotas:ListRequestedServiceQuotaChangeHistory",
+                    "servicequotas:ListRequestedServiceQuotaChangeHistoryByQuota",
+                    "servicequotas:ListServices",
+                    "servicequotas:ListServiceQuotas",
+                    "servicequotas:ListServiceQuotaIncreaseRequestsInTemplate",
+                    "ses:Describe*",
+                    "shield:Describe*",
+                    "signer:DescribeSigningJob",
+                    "signer:ListSigningJobs",
+                    "signer:ListSigningPlatforms",
+                    "signer:ListSigningProfiles",
+                    "signer:ListTagsForResource",
+                    "snowball:Describe*",
+                    "snowball:List*",
+                    "sns:Check*",
+                    "sqs:List*",
+                    "ssm:Describe*",
+                    "ssm:List*",
+                    "sso:Describe*",
+                    "sso:List*",
+                    "sso:Search*",
+                    "sso-directory:Describe*",
+                    "sso-directory:List*",
+                    "sso-directory:Search*",
+                    "states:List*",
+                    "states:Describe*",
+                    "storagegateway:Describe*",
+                    "storagegateway:List*",
+                    "sts:GetCallerIdentity",
+                    "sts:GetSessionToken",
+                    "swf:Count*",
+                    "swf:Describe*",
+                    "synthetics:Describe*",
+                    "synthetics:List*",
+                    "tag:Get*",
+                    "transfer:Describe*",
+                    "transfer:List*",
+                    "transfer:TestIdentityProvider",
+                    "transcribe:List*",
+                    "wafv2:CheckCapacity",
+                    "wafv2:Describe*",
+                    "worklink:Describe*",
+                    "worklink:List*",
+                    "workmail:List*",
+                    "workmail:Search*"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "PolicyName": "CloudverseFullAccessToResources",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Action": "ec2:*",
+                  "Resource": "*",
+                  "Effect": "Allow",
+                  "Sid": "CloudverseFullEc2Access"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "CloudversePingResource": {
+      "Type": "Custom::CloudversePingResource",
+      "Version": "1.0",
+      "Properties": {
+        "ServiceToken": {
+          "Ref": "CloudversePingbackArn"
+        },
+        "RoleArn": {
+          "Value": {
+            "Fn::GetAtt": [
+              "CrossAccountRole",
+              "Arn"
+            ]
+          }
+        },
+        "CloudverseID": {
+          "Value": {
+            "Ref": "CloudverseID"
+          }
+        },
+        "CloudverseDomain": {
+          "Value": {
+            "Ref": "CloudverseDomain"
+          }
+        },
+        "CloudverseHandshakeID": {
+          "Value": {
+            "Ref": "CloudverseHandshakeID"
+          }
+        },
+        "IntegrationName": {
+          "Value": {
+            "Ref": "IntegrationName"
+          }
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "RoleArn": {
+      "Value": {
+        "Fn::GetAtt": [
+          "CrossAccountRole",
+          "Arn"
+        ]
+      },
+      "Description": "The ARN value of the Cross-Account Role with IAM read-only permissions. Add this ARN value to Cloudverse."
+    }
+  }
+}

@@ -1,0 +1,47 @@
+#cloud-config
+repo_update: true
+repo_upgrade: all
+ssh_pwauth: true
+write_files:
+  - path: /etc/telegraf/telegraf.conf
+    content: |
+      [global_tags]
+        org = "##ORG##"
+        user = "##EMAIL##"
+      [agent]
+        interval = "10s"
+        round_interval = true
+        metric_batch_size = 1000
+        metric_buffer_limit = 10000
+        collection_jitter = "0s"
+        flush_interval = "10s"
+        flush_jitter = "0s"
+        precision = ""
+        hostname = "##HOST_NAME##"
+        omit_hostname = false
+      [[outputs.influxdb]]
+        urls = ["##URL_INFLUXDB##"]
+        database = "##INFLUX_DB##"
+        username = "admin"
+        password = "admin"
+      [[inputs.cpu]]
+        percpu = true
+        totalcpu = true
+        collect_cpu_time = false
+        report_active = false
+      [[inputs.disk]]
+        ignore_fs = ["tmpfs", "devtmpfs", "devfs", "iso9660", "overlay", "aufs", "squashfs"]
+      [[inputs.diskio]]
+      [[inputs.kernel]]
+      [[inputs.mem]]
+      [[inputs.processes]]
+      [[inputs.swap]]
+      [[inputs.system]]
+    append: true
+
+runcmd:
+  - wget https://dl.influxdata.com/telegraf/releases/telegraf_1.14.3-1_amd64.deb
+  - dpkg --force-all -i telegraf_1.14.3-1_amd64.deb
+  - systemctl start telegraf
+  - systemctl enable telegraf
+  - history -c

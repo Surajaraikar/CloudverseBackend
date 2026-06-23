@@ -1,0 +1,26 @@
+import { ResourceDataState } from '@prisma/client'
+import { ResourceStateMapper } from '@common/constants/resource-status.constant'
+import { ResourceDataInterface } from '@common/interfaces/resource-data.interface'
+import { AwsCloudFrontDistributionSummaryInterface } from '@modules/cloud-resources/cdn/cloudfront/cloudfront-distribution/aws/aws-cloudfront-distribution.service'
+
+export default function AwsCloudFrontDistributionTransform(
+  cloudFrontDistribution: AwsCloudFrontDistributionSummaryInterface,
+): ResourceDataInterface {
+  const { Id, DomainName, Status, Enabled, LastModifiedTime } =
+    cloudFrontDistribution
+  const combinedStatus = `${Status.toLocaleUpperCase()}_${
+    Enabled ? 'ENABLED' : 'DISABLED'
+  }`
+
+  return {
+    cloudId: Id,
+    name: DomainName,
+    resourceCreatedTime: LastModifiedTime,
+    variant: cloudFrontDistribution,
+    resourceState:
+      (Status &&
+        ResourceStateMapper.CLOUDFRONT_DISTRIBUTION.AWS[combinedStatus]) ||
+      ResourceDataState.UNKNOWN,
+    // regionId is not available due to CloudFront is a global service
+  }
+}

@@ -1,0 +1,18 @@
+export const PRISMA_ACTION = {
+  CREATE: 'create',
+  UPDATE: 'update',
+  UPSERT: 'upsert',
+  DELETE: 'delete',
+  FIND_FIRST: 'findFirst',
+  FIND_MANY: 'findMany',
+  FIND_UNIQUE: 'findUnique',
+  COUNT: 'count',
+  AGGREGATE: 'aggregate',
+  GROUP_BY: 'groupBy',
+  DELETE_MANY: 'deleteMany',
+  UPDATE_MANY: 'updateMany',
+  UPSERT_MANY: 'upsertMany',
+  CREATE_MANY: 'createMany',
+  EXECUTE_RAW: 'executeRaw',
+  QUERY_RAW: 'queryRaw',
+}

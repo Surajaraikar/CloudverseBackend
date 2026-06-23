@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "PerformanceMetricsTypeEnum" ADD VALUE 'AWS_ROUTE_53_HEALTH_CHECK_METRIC';

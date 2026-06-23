@@ -1,0 +1,57 @@
+import { ThresholdCategoryEnum } from '@common/enums/threshold-category.enum'
+import { ThresholdResourceEnum } from '@common/enums/threshold-resource.enum'
+import { BasedRuleBase } from '@modules/custom-recommendation-generation/base/based-rule.base'
+import { ThresholdSettingTenantEntity } from '@modules/threshold-setting-tenant/entities/threshold-setting-tenant.entity'
+import { Injectable } from '@nestjs/common'
+import { ResourceData } from '@prisma/client'
+import moment from 'moment'
+
+@Injectable()
+export class PurchasePlanningRDSCpuUtilizationRule extends BasedRuleBase {
+  constructor() {
+    super(ThresholdResourceEnum.PURCHASE_PLANNING_RDS_CPU_UTILIZATION)
+  }
+
+  async validate(
+    resourceData: ResourceData,
+    rule: ThresholdSettingTenantEntity,
+  ): Promise<boolean> {
+    const period = await this.getPeriod(resourceData, rule)
+    const observation = await this.prisma.thresholdObservation.findMany({
+      where: {
+        thresholdResource: {
+          type: ThresholdResourceEnum.RDS_CPU_UTILIZATION,
+        },
+        resourceDataId: resourceData.id,
+        datetime: {
+          lte: moment().startOf('day').toISOString(),
+          gte: moment().subtract(period, 'days').startOf('day').toISOString(),
+        },
+      },
+    })
+
+    if (observation.length >= period) {
+      const sumVal = observation.reduce(
+        (sum, item) => sum + this.convertUnit(item.value, item.unit, rule.unit),
+        0,
+      )
+
+      const avgVal = sumVal / observation.length
+      if (avgVal >= rule.value) {
+        return true
+      }
+    }
+    return false
+  }
+
+  async getPeriod(
+    resourceData: ResourceData,
+    rule: ThresholdSettingTenantEntity,
+  ): Promise<number> {
+    const setting = await this.getSetting(resourceData, rule)
+    const age = setting[ThresholdCategoryEnum.PURCHASE_PLANNING_RDS].find(
+      (item) => item.thresholdResource.type == ThresholdResourceEnum.PURCHASE_PLANNING_RDS_AGE,
+    )
+    return age?.value || (await super.getPeriod(resourceData, rule))
+  }
+}
